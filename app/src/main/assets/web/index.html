@@ -1404,6 +1404,15 @@ html.ride-history-open #pane-gps .map-card,html.ride-history-open #pane-gps .map
 .rh-card-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;font-variant-numeric:tabular-nums}
 .rh-card-top time{font-size:13px;font-weight:750;color:var(--text)}
 .rh-card-top .rh-day-date time{font-size:12px;font-weight:650;color:var(--muted)}
+.rh-card-head{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.rh-card-when{font-size:14px;font-weight:800;color:var(--text);white-space:nowrap;letter-spacing:.2px}
+.rh-card-metrics{width:100%;display:grid;grid-template-columns:minmax(76px,1fr) 74px 84px 54px;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.rh-card-metrics .rh-km{font-size:16px;font-weight:850;color:var(--text);line-height:1.15}
+.rh-card-metrics .rh-km small{font-size:10.5px;font-weight:650;color:var(--muted);margin-left:2px}
+.rh-card-metrics .rh-ahkm{font-size:11.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.rh-card-metrics .rh-delta-tag{justify-self:center;font-size:10.5px;padding:2px 6px;white-space:nowrap}
+.rh-card-metrics .rh-delta-empty{visibility:hidden}
+.rh-card-metrics .rh-card-dur{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
 .rh-card-ah{color:#4be3a2;font-weight:800;font-size:12px}
 .rh-delta-tag{font-size:11px;font-weight:700;color:#ffb15c;background:rgba(255,177,92,.14);padding:2px 7px;border-radius:8px}
 .rh-card-main{width:100%;display:flex;flex-direction:column;gap:6px}
@@ -4573,9 +4582,10 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  function rideHistoryCard(x,dateLabel){
   const end=x.endT>x.t?'–'+(rideDayKey(x.endT)===rideDayKey(x.t)?'':'次日 ')+rideClock(x.endT):'';
   const time='<time>'+rideClock(x.t)+end+'</time>';
+  const when=rideClock(x.t)+end;
   const title=dateLabel?'<span class="rh-day-date">'+dateLabel+time+'</span>':time;
   const avg=dateLabel?'<span>'+rideAhPerKm(x)+' Ah/km</span>':'';
-  const deltaTag=Number(x.maxDeltaMv)>0?'<span class="rh-delta-tag">压差 '+Math.round(x.maxDeltaMv)+'mV</span>':'';
+  const deltaTag=Number(x.maxDeltaMv)>0?'<span class="rh-delta-tag">压差 '+Math.round(x.maxDeltaMv)+'mV</span>':'<span class="rh-delta-tag rh-delta-empty">--</span>';
   const ahText=(x.ah===null?'--':x.ah.toFixed(2))+' Ah · SOC '+rideSocText(x.socUsed);
   const sName=x.startName||(x.hasTrack?fmtCoordLabel(x.startCoord,'始发地'):'未记录始发地');
   const eName=x.endName||(x.hasTrack?fmtCoordLabel(x.endCoord,'终点地'):'未记录终点地');
@@ -4585,8 +4595,11 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   return '<div class="rh-swipe-wrap'+(dateLabel?' rh-single':'')+'" data-swipe-id="'+escapeHTML(x.id)+'">'
    +'<button type="button" class="rh-swipe-del" data-del-ride-id="'+escapeHTML(x.id)+'">删除</button>'
    +'<button type="button" class="rh-card" data-ride-id="'+escapeHTML(x.id)+'">'
-   +'<div class="rh-card-top">'+title+'<span class="rh-card-ah">'+ahText+'</span></div>'
-   +'<div class="rh-card-top"><b class="rh-card-distance">'+x.km.toFixed(2)+' km</b>'+avg+deltaTag+'<span>'+(x.auto?'自动记录 · ':'')+fmtDuration(x.sec)+'</span></div>'
+   +'<div class="rh-card-head"><span class="rh-card-when">'+when+'</span><span class="rh-card-ah">'+ahText+'</span></div>'
+   +'<div class="rh-card-metrics"><b class="rh-km">'+x.km.toFixed(2)+'<small>km</small></b>'
+   +'<span class="rh-ahkm">'+rideAhPerKm(x)+' Ah/km</span>'
+   +deltaTag
+   +'<span class="rh-card-dur">'+fmtDuration(x.sec)+'</span></div>'
    +'<div class="rh-card-main">'
    +'<div class="rh-row"><div class="rh-pt'+mutedCls+'"><span class="rh-pin start">始</span><span class="rh-addr">'+escapeHTML(sName)+'</span></div><div class="rh-spd-line"><span class="rh-spd-tag">极速</span><b>'+maxSpdText+'</b><sub class="rh-spd-unit">km/h</sub></div></div>'
    +'<div class="rh-row"><div class="rh-pt'+mutedCls+'"><span class="rh-pin end">终</span><span class="rh-addr">'+escapeHTML(eName)+'</span></div><div class="rh-spd-line avg"><span class="rh-spd-tag">均速</span><b>'+avgSpdText+'</b><sub class="rh-spd-unit">km/h</sub></div></div>'
@@ -4594,11 +4607,11 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  }
  function rideHistoryDay(day){
   const dateLabel=Number(day.key.slice(-2))+'日';
-  if(day.items.length===1)return rideHistoryCard(day.items[0],dateLabel);
+  // 日期只出现在这一行汇总里，下面每段内容都从同一左边缘开始，逐日对齐
   // 多段不做折叠：先给一行当日汇总，下面按时间平铺每一段
   const head='<div class="rh-day-flat"><span class="rh-day-date">'+dateLabel+'<span class="rh-day-count">'+day.items.length+' 段</span></span>'
    +'<span class="rh-day-distance">当日 <b>'+day.km.toFixed(2)+'</b> <small>km</small></span></div>';
-  return head+day.items.map((x,i)=>rideHistoryCard(x,i===0?dateLabel:'')).join('');
+  return head+day.items.map(x=>rideHistoryCard(x)).join('');
  }
  function renderRideHistory(){
   const box=$('ride-history-list');if(!box)return;
