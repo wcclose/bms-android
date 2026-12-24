@@ -80,7 +80,8 @@ class AssetServer(private val assets: AssetManager, private val preferredPort: I
                     append("HTTP/1.1 200 OK\r\n")
                     append("Content-Type: ").append(mimeOf(name)).append("\r\n")
                     append("Content-Length: ").append(body.size).append("\r\n")
-                    append("Cache-Control: no-cache\r\n")
+                    append("Cache-Control: no-store, no-cache, must-revalidate\r\n")
+                    append("Pragma: no-cache\r\n")
                     append("Access-Control-Allow-Origin: *\r\n")
                     append("Connection: close\r\n\r\n")
                 }

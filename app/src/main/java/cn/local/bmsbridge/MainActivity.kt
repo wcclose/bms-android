@@ -126,7 +126,7 @@ class MainActivity : Activity() {
         }
 
         val port = assetServer.port
-        webView.loadUrl("http://127.0.0.1:$port/index.html")
+        webView.loadUrl("http://127.0.0.1:$port/index.html?v=" + System.currentTimeMillis())
     }
 
     private fun bootstrapJson(): String {
