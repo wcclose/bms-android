@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="start_ride"
+        android:shortcutLongLabel="@string/shortcut_start_ride_long"
+        android:shortcutShortLabel="@string/shortcut_start_ride_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="bmshud://ride/start"
+            android:targetClass="cn.local.bmsbridge.MainActivity"
+            android:targetPackage="cn.local.bmsbridge" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="connect_bms"
+        android:shortcutLongLabel="@string/shortcut_connect_long"
+        android:shortcutShortLabel="@string/shortcut_connect_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="bmshud://connect"
+            android:targetClass="cn.local.bmsbridge.MainActivity"
+            android:targetPackage="cn.local.bmsbridge" />
+    </shortcut>
+
+</shortcuts>
