@@ -24,6 +24,7 @@
     performanceMode: false,
     noticeAccepted: HOST.noticeAcceptedVersion || 0,
     protocol: 'jk',
+    protocolExplicit: false,
     ratedAh: 0,
     devices: [],
     selectedId: '',
@@ -134,7 +135,7 @@
     lanbao: true, fengrui: true, luxing: true, baolian: true, huajiyuan: true,
     tianneng: true, tybms: true
   };
-  var PARSED = { jk: true, lanbao: true, baolian: true };
+  var PARSED = { jk: true, lanbao: true, baolian: true, ant: true };
 
   // 各协议的 GATT 通道（与 Android BleChannel.select 对齐），支持备用通道
   var CHANNELS = {
@@ -172,7 +173,7 @@
     mtxny: '明唐', lanbao: '蓝宝', fengrui: '峰锐', luxing: '陆行', baolian: '保锂安',
     huajiyuan: '华集源', tianneng: '天能', tybms: 'TYBMS', xh: '小哈'
   };
-  var VENDORS = { jk: 'JK', lanbao: 'LANBAO', baolian: 'BAOLIAN' };
+  var VENDORS = { jk: 'JK', lanbao: 'LANBAO', baolian: 'BAOLIAN', ant: 'ANT' };
 
   // ---------------------------------------------------------------- 工具函数
 
@@ -269,7 +270,7 @@
       if (Array.isArray(list)) st.devices = list.filter(function (d) { return d && d.id; });
     } catch (e) { st.devices = []; }
     try {
-      if (HOST.prefs && HOST.prefs.protocol) st.protocol = String(HOST.prefs.protocol);
+      if (HOST.prefs && HOST.prefs.protocol) { st.protocol = String(HOST.prefs.protocol); st.protocolExplicit = true; }
       if (HOST.prefs && HOST.prefs.selectedId) st.selectedId = String(HOST.prefs.selectedId);
       if (HOST.prefs && HOST.prefs.ratedAh) st.ratedAh = Number(HOST.prefs.ratedAh) || 0;
       if (HOST.prefs && HOST.prefs.rides) RIDES = JSON.parse(HOST.prefs.rides) || {};
@@ -1160,6 +1161,7 @@
       return;
     }
     st.protocol = protocol;
+    st.protocolExplicit = true;
     savePrefs('protocol', protocol);
     if (!PARSED[protocol]) {
       log('ble', (PROTOCOL_NAMES[protocol] || protocol) + ' 协议尚未移植解析，仅保留连接通道');
@@ -1180,15 +1182,43 @@
       note('请先选择 BMS 设备');
       return;
     }
-    if (!SUPPORTED[device.protocol || st.protocol]) {
-      note('该协议暂不支持连接');
-      return;
+    // 用户手动选过协议就以界面为准，否则按设备广播名自动识别（与原版 ProtocolRegistry.match 对齐）
+    var wanted = st.protocolExplicit ? st.protocol : (device.protocol || st.protocol);
+    if (!st.protocolExplicit) {
+      var detected = protocolFromName(device.name);
+      if (detected) wanted = detected;
     }
-    st.protocol = device.protocol || st.protocol;
+    if (!SUPPORTED[wanted]) wanted = device.protocol || 'jk';
+    if (!SUPPORTED[wanted]) wanted = 'jk';
+    st.protocol = wanted;
+    if (device.protocol !== wanted) {
+      device.protocol = wanted;
+      saveDevices();
+    }
     st.lastFailure = '';
-    log('ble', '正在连接 ' + (device.name || device.id));
+    antReset();
+    log('ble', '正在连接 ' + (device.name || device.id) + ' · ' + (PROTOCOL_NAMES[wanted] || wanted));
     post('ble_connect', { id: device.id });
     publish();
+  }
+
+  // 按广播名识别协议，规则取自原版 ProtocolRegistry.match
+  function protocolFromName(name) {
+    var n = String(name || '').toUpperCase();
+    if (!n) return '';
+    if (n.indexOf('HBB') >= 0 && n.indexOf('SOC') >= 0) return 'xh';
+    if (n.indexOf('XGBMS') >= 0 || n.indexOf('星光') >= 0 || n.indexOf('通用BMS') >= 0) return 'tybms';
+    if (n.indexOf('ANT') === 0) return 'ant';
+    if (n.indexOf('JK') === 0 || n.indexOf('JIKONG') === 0) return 'jk';
+    if (n.indexOf('XT') === 0) return 'xt';
+    if (n.indexOf('DALY') >= 0 || n.indexOf('DL-') === 0) return 'daly';
+    if (n.indexOf('YYBMS') >= 0 || n.indexOf('YY-') === 0) return 'yybms';
+    if (n.indexOf('MTXNY') >= 0 || n.indexOf('MT-') === 0) return 'mtxny';
+    if (n.indexOf('FENGRUI') >= 0) return 'fengrui';
+    if (n.indexOf('BAOLIAN') >= 0 || n.indexOf('BLA') === 0) return 'baolian';
+    if (n.indexOf('HUAJIYUAN') >= 0 || n.indexOf('LJA') >= 0 || n.indexOf('LJB') >= 0 || n.indexOf('LK8625') >= 0) return 'huajiyuan';
+    if (n.indexOf('TIANNENG') >= 0) return 'tianneng';
+    return '';
   }
 
   var reconnectTimer = null;
@@ -1416,6 +1446,7 @@
     link.pollTimer = null;
     link.buffer = new Uint8Array(0);
     link.awaitingData = false;
+    antReset();
   }
 
   function onBleData(hex) {
@@ -1460,6 +1491,7 @@
       if (protocol === 'jk') return extractJK(buffer);
       if (protocol === 'lanbao') return extractLanbao(buffer);
       if (protocol === 'baolian') return extractBaolian(buffer);
+      if (protocol === 'ant') return antState.mode === 'legacy' ? antExtractLegacy(buffer) : antExtractV2(buffer);
       return { items: [], rest: new Uint8Array(0) };
     },
 
@@ -1472,6 +1504,7 @@
       }
       if (protocol === 'lanbao') return buildLanbaoPoll(tick);
       if (protocol === 'baolian') return [baolianCommand([30, 31, 32, 80][tick % 4])];
+      if (protocol === 'ant') return antPoll();
       return [];
     },
 
@@ -1479,6 +1512,15 @@
       if (protocol === 'jk') return parseJK(frame);
       if (protocol === 'lanbao') return parseLanbao(frame);
       if (protocol === 'baolian') return parseBaolian(frame);
+      if (protocol === 'ant') {
+        if (frame && frame.kind === 'legacy') return antDecodeLegacy(frame.bytes);
+        if (frame && frame.kind === 'v2') {
+          // 只认功能码 0x11、寄存器 0 的实时状态段
+          if (frame.fn !== 17 || frame.reg !== 0) return null;
+          return antDecodeV2(frame.payload);
+        }
+        return null;
+      }
       return null;
     }
   };
@@ -1875,6 +1917,308 @@
     st.bmsConnected = true;
     st.bmsRetained = false;
     st.lastFailure = '';
+  }
+
+  // ---------------------------------------------------------------- 蚂蚁（ANT）
+  // 新版 v2：7E A1 段式报文，段头 [fn][regLo][regHi][len] + 载荷 + CRC16 + AA 55
+  // 老版 v1：AA 55 起头、固定 140 字节、字节和校验
+  var ANT_V2 = 'ant_bms_v2_0x11';
+  var ANT_V1 = 'ant_bms_v1_aa55';
+
+  var antState = {
+    mode: 'v2', shortRequest: false, timeouts: 0,
+    v2Locked: false, legacyLocked: false,
+    waiting: false, requested: 0, nextAt: 0,
+    buffer: new Uint8Array(0), lastAt: 0
+  };
+
+  function antReset() {
+    antState.mode = 'v2'; antState.shortRequest = false; antState.timeouts = 0;
+    antState.v2Locked = false; antState.legacyLocked = false;
+    antState.waiting = false; antState.requested = 0; antState.nextAt = 0;
+    antState.buffer = new Uint8Array(0); antState.lastAt = 0;
+  }
+
+  function antTimeoutMs() {
+    return (antState.v2Locked || antState.legacyLocked) ? 4500 : 3000;
+  }
+
+  // 与原版 AntProtocol.readRealtime / AntLegacyProtocol.readRealtime 完全一致
+  function antRequestFrame() {
+    if (antState.mode === 'legacy') return fromHex('DBDB00000000');
+    return fromHex(antState.shortRequest ? '7EA1010000BE1855AA55' : '7EA1010000F55862AA55');
+  }
+
+  // CRC16/MODBUS（多项式 0xA001），原版 AntProtocol.crc
+  function antCrc(b, from, to) {
+    var c = 0xFFFF;
+    for (var i = from; i < to; i++) {
+      c ^= (b[i] & 0xFF);
+      for (var k = 0; k < 8; k++) {
+        if (c & 1) c = (c >>> 1) ^ 0xA001;
+        else c >>>= 1;
+      }
+    }
+    return c & 0xFFFF;
+  }
+
+  // 8 字节小端位域，返回等宽十六进制串，避免 JS 数值精度丢失
+  function antBitsHex(b, at) {
+    var out = '';
+    for (var i = 7; i >= 0; i--) {
+      var v = b[at + i] & 0xFF;
+      out += (v < 16 ? '0' : '') + v.toString(16);
+    }
+    return out.toUpperCase();
+  }
+
+  function antS16be(b, k) {
+    var v = u16be(b, k);
+    return v >= 0x8000 ? v - 0x10000 : v;
+  }
+
+  function antTri(v) {
+    if (v === 0) return false;
+    if (v === 1 || v === 2) return true;
+    return null;
+  }
+
+  function antPoll() {
+    var now = Date.now();
+    if (antState.waiting) {
+      if (now - antState.requested < antTimeoutMs()) return [];
+      antState.waiting = false;
+      antState.buffer = new Uint8Array(0);
+      if (antState.mode === 'legacy' && !antState.legacyLocked) {
+        antState.mode = 'v2'; antState.shortRequest = false; antState.timeouts = 0;
+        log('ble', 'ANT 读取超时 · 切回新版协议');
+      } else if (antState.legacyLocked || antState.v2Locked) {
+        log('ble', 'ANT 读取超时');
+      } else {
+        antState.timeouts += 1;
+        if (antState.timeouts === 1) {
+          antState.shortRequest = true;
+          log('ble', 'ANT 读取超时 · 切换兼容读取长度');
+        } else {
+          antState.mode = 'legacy';
+          log('ble', 'ANT 读取超时 · 尝试兼容老款协议');
+        }
+      }
+    }
+    if (now < antState.nextAt) return [];
+    antState.waiting = true;
+    antState.requested = now;
+    antState.nextAt = now + 1000;
+    return [antRequestFrame()];
+  }
+
+  function antExtractV2(buffer) {
+    var items = [];
+    var i = 0;
+    while (i < buffer.length) {
+      if ((buffer[i] & 0xFF) !== 0x7E) { i += 1; continue; }
+      var segs = [];
+      var pos = i;
+      var first = true;
+      var done = false;
+      var bad = false;
+      while (true) {
+        var headLen = first ? 6 : 4;
+        if (buffer.length - pos < headLen) break;
+        if (first && (buffer[pos + 1] & 0xFF) !== 0xA1) break;
+        var fn = buffer[first ? pos + 2 : pos] & 0xFF;
+        if (fn < 16) break;
+        var payloadAt = pos + headLen;
+        var len = buffer[payloadAt - 1] & 0xFF;
+        var end = payloadAt + len;
+        if (buffer.length < end + 2) break;
+        if (antCrc(buffer, pos + (first ? 1 : 0), end) !== u16le(buffer, end)) break;
+        segs.push({
+          kind: 'v2',
+          fn: fn,
+          reg: u16le(buffer, pos + (first ? 3 : 1)),
+          payload: buffer.slice(payloadAt, end)
+        });
+        var next = end + 2;
+        if (buffer.length - next < 2) break;
+        if ((buffer[next] & 0xFF) === 0xAA && (buffer[end + 3] & 0xFF) === 0x55) {
+          done = true;
+          pos = end + 4;
+          break;
+        }
+        if (segs.length >= 8 || (buffer[next] & 0xFF) === 0x7E) { bad = true; break; }
+        first = false;
+        pos = next;
+      }
+      if (done) {
+        for (var s = 0; s < segs.length; s++) items.push(segs[s]);
+        i = pos;
+      } else {
+        if (bad) i += 1; else i += 1;
+      }
+    }
+    return { items: items, rest: buffer.slice(i) };
+  }
+
+  function antExtractLegacy(buffer) {
+    var items = [];
+    var i = 0;
+    while (i + 1 < buffer.length) {
+      if ((buffer[i] & 0xFF) === 0xAA && (buffer[i + 1] & 0xFF) === 0x55) {
+        if (buffer.length - i < 140) break;
+        var frame = buffer.slice(i, i + 140);
+        if (antLegacyChecksum(frame)) {
+          items.push({ kind: 'legacy', bytes: frame });
+          i += 140;
+          continue;
+        }
+        i += 1;
+        continue;
+      }
+      i += 1;
+    }
+    return { items: items, rest: buffer.slice(i) };
+  }
+
+  function antLegacyChecksum(b) {
+    if (b.length !== 140) return false;
+    if ((b[0] & 0xFF) !== 0xAA || (b[1] & 0xFF) !== 0x55) return false;
+    var sum = 0;
+    for (var i = 4; i < 138; i++) sum += (b[i] & 0xFF);
+    return (sum & 0xFFFF) === u16be(b, 138);
+  }
+
+  // 新版解码，字段偏移与原版 AntProtocol.decode 一致
+  function antDecodeV2(payload) {
+    if (payload.length < 28 || payload.length > 255) return null;
+    var cellCount = payload[2] & 0xFF;
+    var tempCount = payload[3] & 0xFF;
+    var tempAt = 28 + cellCount * 2;
+    var statAt = tempAt + tempCount * 2;
+    if (cellCount < 1 || cellCount > 64 || tempCount > 32 || payload.length < statAt + 70) return null;
+
+    var cells = [];
+    var sum = 0;
+    for (var c = 0; c < cellCount; c++) {
+      var v = (u16le(payload, 28 + c * 2) & 8191) / 1000;
+      if (v < 0.5 || v > 5.5) return null;
+      cells.push(round(v, 3));
+      sum += v;
+    }
+    var temps = [];
+    for (var t = 0; t < tempCount; t++) {
+      var tc = i16le(payload, tempAt + t * 2);
+      if (tc < -50 || tc > 150) return null;
+      temps.push(tc === -40 ? null : tc);
+    }
+
+    var voltage = u16le(payload, statAt + 4) / 100;
+    var current = i16le(payload, statAt + 6) / 10;
+    var capacityAh = u32le(payload, statAt + 16) / 1000000;
+    var remainingAh = u32le(payload, statAt + 20) / 1000000;
+    var soc = u16le(payload, statAt + 8);
+    var sohRaw = u16le(payload, statAt + 10);
+    var soh = (sohRaw < 1 || sohRaw > 100) ? null : sohRaw;
+    if (!(voltage > 0) || voltage > 1000 || soc > 100 || !(capacityAh > 0) || remainingAh > 1.05 * capacityAh) return null;
+    if (Math.abs(sum - voltage) > Math.max(1, cellCount * 0.05)) return null;
+    var mosRaw = i16le(payload, statAt);
+    var mosC = mosRaw === -40 ? null : mosRaw;
+    if (mosC !== null && (mosC < -50 || mosC > 150)) return null;
+
+    var maxTemp = null;
+    for (var m = 0; m < temps.length; m++) {
+      if (temps[m] == null) continue;
+      maxTemp = maxTemp === null ? temps[m] : Math.max(maxTemp, temps[m]);
+    }
+    var values = cells.filter(function (x) { return Number.isFinite(x); });
+    return {
+      vendor: 'ANT',
+      protocolVersion: ANT_V2,
+      voltageV: round(voltage, 2),
+      currentA: round(current, 2),
+      remainingAh: round(remainingAh, 3),
+      capacityAh: round(capacityAh, 3),
+      socPct: soc,
+      sohPct: soh,
+      batteryC: maxTemp,
+      mosC: mosC,
+      cells: cells,
+      temperaturesC: temps,
+      temperatureValid: temps.map(function (x) { return x != null; }),
+      cellDeltaV: values.length ? round(Math.max.apply(null, values) - Math.min.apply(null, values), 4) : 0,
+      protectionBits: antBitsHex(payload, 4),
+      chargeMosState: antTri(payload[statAt + 13] & 0xFF),
+      dischargeMosState: antTri(payload[statAt + 12] & 0xFF),
+      equilibriumState: antTri(payload[statAt + 14] & 0xFF)
+    };
+  }
+
+  // 老版解码，字段偏移与原版 AntLegacyProtocol.decode 一致
+  function antDecodeLegacy(b) {
+    if (!antLegacyChecksum(b)) return null;
+    var count = Math.min(b[123] & 0xFF, 32);
+    if (count < 1) return null;
+    var cells = [];
+    var sum = 0;
+    for (var i = 0; i < count; i++) {
+      var v = u16be(b, 6 + i * 2) / 1000;
+      if (v < 0.5 || v > 5.5) continue;
+      cells.push(round(v, 3));
+      sum += v;
+    }
+    if (!cells.length) return null;
+    var voltage = u16be(b, 4) / 10;
+    var curRaw = u32be(b, 70);
+    if (curRaw >= 0x80000000) curRaw -= 0x100000000;
+    var current = curRaw / 10;
+    var soc = b[74] & 0xFF;
+    var remainingAh = u32be(b, 75) / 1000000;
+    var capacityAh = u32be(b, 79) / 1000000;
+    if (!(voltage > 0) || voltage > 1000 || soc > 100 || Math.abs(current) > 10000) return null;
+    if (Math.abs(sum - voltage) > Math.max(1.5, cells.length * 0.08)) return null;
+    if (capacityAh <= 0 && remainingAh > 0 && soc > 0) capacityAh = remainingAh * 100 / soc;
+    var cap = (capacityAh < 0 || capacityAh > 10000) ? 0 : capacityAh;
+    var rem = (remainingAh < 0 || remainingAh > 1.05 * cap) ? soc * cap / 100 : remainingAh;
+
+    function vt(raw) {
+      if (raw === -40 || raw < -50 || raw > 150) return null;
+      return raw;
+    }
+    var mainTemp = vt(antS16be(b, 91));
+    var packTemp = vt(antS16be(b, 93));
+    var temps = [];
+    for (var k = 95; k <= 101; k += 2) {
+      var t = vt(antS16be(b, k));
+      if (t != null) temps.push(t);
+    }
+    if (!temps.length) {
+      if (packTemp != null) temps.push(packTemp);
+      else if (mainTemp != null) temps.push(mainTemp);
+    }
+    var maxTemp = null;
+    for (var m = 0; m < temps.length; m++) {
+      maxTemp = maxTemp === null ? temps[m] : Math.max(maxTemp, temps[m]);
+    }
+    var values = cells.filter(function (x) { return Number.isFinite(x); });
+    return {
+      vendor: 'ANT',
+      protocolVersion: ANT_V1,
+      voltageV: round(voltage, 2),
+      currentA: round(current, 2),
+      remainingAh: round(rem, 3),
+      capacityAh: round(cap, 3),
+      socPct: soc,
+      sohPct: null,
+      batteryC: packTemp != null ? packTemp : maxTemp,
+      mosC: mainTemp,
+      cells: cells,
+      temperaturesC: temps,
+      temperatureValid: temps.map(function () { return true; }),
+      cellDeltaV: values.length ? round(Math.max.apply(null, values) - Math.min.apply(null, values), 4) : 0,
+      chargeMosState: antTri(b[103] & 0xFF),
+      dischargeMosState: antTri(b[104] & 0xFF),
+      equilibriumState: antTri(b[105] & 0xFF)
+    };
   }
 
   function buildSnapshotData() {
