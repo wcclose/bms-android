@@ -1,17 +1,17 @@
 /*
- * BMS 随行 · iOS 原生桥（注入到页面 documentStart 阶段）
+ * BMS 随行 · Android 原生桥（注入到页面 documentStart 阶段）
  *
  * 职责划分：
- *   Swift 只做 WKWebView、CoreBluetooth 透传（扫描/连接/订阅/写入）、定位、存储、方向/常亮、分享。
+ *   Kotlin 原生只做 WebView、BLE 透传（扫描/连接/订阅/写入）、定位、存储、方向/常亮、分享。
  *   本文件负责 window.BMSNative 同步 API、动作路由、BLE 协议组帧与解析、快照组装、骑行统计。
  *
- * 与 Android 原生一致：页面通过 window.BMSNative.postMessage(JSON) 调用原生，
- * 原生（本文件）通过 window.onBmsNativeEvent({type,data}) 回推事件。
+ * 页面通过 window.BMSNative.postMessage(JSON) 调用原生，
+ * 本文件通过 window.onBmsNativeEvent({type,data}) 回推事件。
  */
 (function () {
   'use strict';
 
-  var HOST = window.__BMS_IOS__ || {};
+  var HOST = window.__BMS_ANDROID__ || {};
   var VERSION = HOST.version || '1.0.7';
 
   // ---------------------------------------------------------------- 状态模型
@@ -41,18 +41,14 @@
     autoRide: false,
     landscapeSpeed: null,
     historyRevision: 0,
-    widgetStyle: 'solid',
-    appleWatch: { paired: false, appInstalled: false, reachable: false },
-    watchSelected: false,
-    watchAutoLaunch: false,
-    lowBattery: { allowed: false, phone: true, watch: false, threshold: 15 },
+    lowBattery: { allowed: false, phone: true, threshold: 15 },
     // 安全告警：过温与压差，阈值可由界面调整（温度单位 °C，压差内部用 V 存）
     tempAlert: { enabled: true, limit: 60 },
     deltaAlert: { enabled: true, limit: 0.1 },
     logs: []
   };
 
-  var PREFS_KEY = 'bms_ios_prefs';
+  var PREFS_KEY = 'bms_android_prefs';
 
   function loadPrefs() {
     try {
@@ -62,7 +58,6 @@
       if (!p || typeof p !== 'object') return;
       if (typeof p.autoRide === 'boolean') st.autoRide = p.autoRide;
       if (p.landscapeSpeed != null) st.landscapeSpeed = Number(p.landscapeSpeed) || null;
-      if (p.widgetStyle === 'glass' || p.widgetStyle === 'solid') st.widgetStyle = p.widgetStyle;
       if (p.lowBattery && typeof p.lowBattery === 'object') {
         st.lowBattery = Object.assign(st.lowBattery, p.lowBattery);
       }
@@ -90,7 +85,6 @@
       localStorage.setItem(PREFS_KEY, JSON.stringify({
         autoRide: st.autoRide,
         landscapeSpeed: st.landscapeSpeed,
-        widgetStyle: st.widgetStyle,
         lowBattery: st.lowBattery,
         tempAlert: st.tempAlert,
         deltaAlert: st.deltaAlert
@@ -214,9 +208,17 @@
   // ---------------------------------------------------------------- 与原生通信
 
   function post(action, payload) {
+    var msg = JSON.stringify({ v: 1, action: action, payload: payload || {} });
     try {
-      window.webkit.messageHandlers.bmsHost.postMessage(JSON.stringify({ v: 1, action: action, payload: payload || {} }));
-      return true;
+      if (window.AndroidHost && typeof window.AndroidHost.post === 'function') {
+        window.AndroidHost.post(msg);
+        return true;
+      }
+      if (window.BMSNative && typeof window.BMSNative.postMessage === 'function') {
+        window.BMSNative.postMessage(msg);
+        return true;
+      }
+      return false;
     } catch (e) {
       return false;
     }
@@ -306,7 +308,6 @@
     // 高德「Web端(JS API)」Key 与安全密钥，供页面内嵌地图使用
     amapKey: function () { return '35eb75b19222d03f09fba2ffaf4df6d0'; },
     amapSecurity: function () { return 'd4a043876aa073043bd8cc3ceae48fd7'; },
-    widgetStyle: function () { return st.widgetStyle || 'solid'; },
     noticeAcceptedVersion: function () { return st.noticeAccepted; },
     entitlementJson: function () {
       return JSON.stringify({
@@ -346,23 +347,10 @@
       persistRides();
       return true;
     },
-    setBackIntercept: function () { /* iOS 无硬件返回键 */ }
+    setBackIntercept: function () { /* 返回键由安卓原生处理 */ }
   };
 
   window.BMSNative = bridgeAPI;
-
-  // 快捷指令 / Siri 入口：原生通过 evaluateJavaScript 调用
-  window.__bmsIntent = function (name) {
-    try {
-      switch (String(name)) {
-        case 'start_ride': routeAction('start_trip'); return 'ok';
-        case 'stop_ride': routeAction('stop_trip'); return 'ok';
-        case 'connect': connectSelected(); return 'ok';
-        case 'disconnect': routeAction('ble_disconnect'); return 'ok';
-        default: return 'unknown';
-      }
-    } catch (e) { return 'error'; }
-  };
 
   // ---- 历史地址反查：把始发/终点的经纬度换成可读地址 ----
   var geocodeAsked = {};
@@ -542,43 +530,12 @@
         post('open_douyin', {});
         break;
 
-      case 'discover_watch':
-        post('watch_refresh', {});
-        deliver({
-          type: 'band_nodes',
-          data: {
-            nodes: [{
-              id: 'apple-watch',
-              name: st.appleWatch.paired
-                ? (st.appleWatch.appInstalled ? 'Apple Watch · 已安装' : 'Apple Watch · 未安装 App')
-                : 'Apple Watch · 未配对',
-              kind: 'apple-watch',
-              tag: st.appleWatch.paired ? 'paired' : ''
-            }],
-            selectedId: st.watchSelected ? 'apple-watch' : ''
-          }
-        });
-        break;
-
-      case 'choose_band':
-        st.watchSelected = true;
-        publish();
-        note(st.appleWatch.appInstalled
-          ? 'Apple Watch 已就绪，连接 BMS 后自动推送数据'
-          : 'Apple Watch 已配对，但尚未安装手表版 App');
-        break;
-
-      case 'disconnect_watch':
-        st.watchSelected = false;
-        publish();
-        break;
-
       case 'open_subscription':
         break;
 
       case 'check_update':
       case 'fetch_changelog':
-        note('iOS 版为本地编译版本，不支持在线更新');
+        note('本版本为本地编译版，不支持在线更新');
         break;
 
       case 'open_diagnostics':
@@ -606,13 +563,6 @@
 
       case 'set_low_battery_phone':
         st.lowBattery.phone = !!payload.enabled;
-        ensureAlertPermission();
-        savePrefs();
-        publish();
-        break;
-
-      case 'set_low_battery_watch':
-        st.lowBattery.watch = !!payload.enabled;
         ensureAlertPermission();
         savePrefs();
         publish();
@@ -652,22 +602,7 @@
 
       // ---- 1.0.7 新增：本机没有对应硬件或系统能力的入口 ----
       case 'meter_settings':
-        note('iOS 版暂未接入原车仪表');
-        break;
-
-      case 'open_widget_manager':
-        post('open_widget_manager', { style: st.widgetStyle || 'solid' });
-        break;
-
-      case 'open_watch_dashboard':
-        note(st.appleWatch.appInstalled
-          ? '请在 Apple Watch 上点开「BMS 随行」'
-          : '需要先在 Apple Watch 上安装手表版 App');
-        break;
-
-      case 'set_watch_auto_launch':
-        st.watchAutoLaunch = !!payload.enabled;
-        publish();
+        note('暂未接入原车仪表');
         break;
 
       case 'tpms_bind_start':
@@ -676,16 +611,16 @@
       case 'tpms_config':
       case 'tpms_swap':
       case 'tpms_unbind':
-        note('iOS 版暂未接入胎压传感器');
+        note('暂未接入胎压传感器');
         break;
 
       case 'xh_battery_location':
-        note('iOS 版不支持小哈云端定位');
+        note('暂不支持小哈云端定位');
         break;
 
       case 'media_control':
       case 'xh_setup':
-        note('该功能在 iOS 版暂未实现');
+        note('该功能暂未实现');
         break;
 
       default:
@@ -1220,7 +1155,7 @@
 
   function selectProtocol(protocol) {
     if (protocol === 'xh') {
-      note('小哈为云端广播协议，iOS 版暂未接入');
+      note('小哈为云端广播协议，暂未接入');
       publish();
       return;
     }
@@ -2004,7 +1939,7 @@
       batteryTemperatureMode: 'single_reported',
       cellVoltages: Array.isArray(b.cells) ? b.cells : [],
       xhReadAt: 0,
-      // iOS 版未接入原车仪表读取，保持空态
+      // 未接入原车仪表读取，保持空态
       meter: null,
       meterError: ''
     };
@@ -2040,7 +1975,7 @@
       priorRideBatteryId: '',
       historyRevision: st.historyRevision,
       locationReady: !!gps.lastFixAt,
-      // 胎压传感器为独立硬件，iOS 版未接入，页面显示"未绑定"
+      // 胎压传感器为独立硬件，未接入，页面显示"未绑定"
       tpms: {
         unit: 'bar', lowBar: 1.6, highBar: 4.0, highTempC: 70,
         bindingPos: -1, scanning: false, updatedAt: 0, nearby: [],
@@ -2064,7 +1999,6 @@
       cloudStatus: '本地模式',
       lowBatteryAllowed: !!st.lowBattery.allowed,
       lowBatteryPhone: !!st.lowBattery.phone,
-      lowBatteryWatch: !!st.lowBattery.watch,
       lowBatteryThreshold: st.lowBattery.threshold,
       tempAlertEnabled: !!st.tempAlert.enabled,
       tempAlertLimit: st.tempAlert.limit,
@@ -2075,16 +2009,6 @@
     return {
       bms: bms,
       gps: gpsData,
-      watch: {
-        connected: !!st.appleWatch.paired,
-        ackConfirmed: !!st.appleWatch.appInstalled,
-        listenerReady: !!st.appleWatch.appInstalled,
-        relayState: st.appleWatch.appInstalled ? 'ready' : 'no_app',
-        selectedName: 'Apple Watch',
-        selected: !!st.watchSelected,
-        lastSeq: 0,
-        ackStatus: st.appleWatch.paired ? 'ok' : 'none'
-      },
       service: service,
       logs: st.logs
     };
@@ -2100,53 +2024,11 @@
       var snap = buildSnapshotData();
       deliver({ type: 'snapshot', data: snap });
       checkAlerts();
-      syncWidget(snap);
-      syncLiveActivity();
     }, 120);
   }
 
-  // 向桌面小组件同步摘要数据（App Group），15 秒节流
-  var lastWidgetSync = 0;
-
-  function syncWidget(snap) {
-    var now = Date.now();
-    if (now - lastWidgetSync < 15000) return;
-    lastWidgetSync = now;
-    post('widget_sync', {
-      connected: !!snap.bms.connected,
-      name: snap.bms.selectedName || '',
-      soc: snap.bms.socPct,
-      voltage: snap.bms.voltageV,
-      current: snap.bms.currentA,
-      powerW: snap.bms.powerW,
-      batteryC: snap.bms.batteryC,
-      mosC: snap.bms.mosC,
-      deltaV: snap.bms.cellDeltaV,
-      soh: snap.bms.sohPct,
-      cycles: snap.bms.cycles,
-      style: st.widgetStyle || 'solid'
-    });
-  }
-
-  // 锁屏实时活动：速度/里程/时长由原生定位直接更新，这里只补功率与电量，2 秒节流
-  var lastLiveSync = 0;
-
-  function syncLiveActivity() {
-    if (!gps.ride) return;
-    var now = Date.now();
-    if (now - lastLiveSync < 2000) return;
-    lastLiveSync = now;
-    var power = st.bms && isFinite(Number(st.bms.powerW)) ? Math.abs(Number(st.bms.powerW)) : 0;
-    var soc = st.bms && isFinite(Number(st.bms.socPct)) ? Number(st.bms.socPct) : 0;
-    post('live_ride', {
-      powerW: power,
-      soc: soc,
-      connected: !!st.bmsConnected
-    });
-  }
-
   // ---- 安全告警：低电量 / 过温 / 压差 ----
-  // 三类告警都走本地通知，iPhone 锁屏时由系统自动镜像到 Apple Watch 弹出。
+  // 三类告警都走本地通知，锁屏或后台时同样能收到。
   // 每条告警只在跨过阈值时提醒一次，回落到滞回区后才重新布防，避免刷屏。
 
   var alertState = { low: false, temp: false, delta: false };
@@ -2163,15 +2045,14 @@
 
   function alertsEnabled() {
     if (!st.lowBattery.allowed) return false;
-    if (st.lowBattery.phone || st.lowBattery.watch) return true;
+    if (st.lowBattery.phone) return true;
     return !!(st.tempAlert.enabled || st.deltaAlert.enabled);
   }
 
   function pushAlert(title, body) {
     post('notify_local', {
       title: title,
-      body: body,
-      watch: !!st.lowBattery.watch
+      body: body
     });
     log('alert', title + '：' + body);
   }
@@ -2189,7 +2070,7 @@
     var b = st.bms || {};
 
     // 低电量
-    if (st.lowBattery.phone || st.lowBattery.watch) {
+    if (st.lowBattery.phone) {
       var soc = Number(b.socPct);
       if (isFinite(soc)) {
         var limit = st.lowBattery.threshold;
@@ -2467,7 +2348,7 @@
 
   // ---------------------------------------------------------------- 原生事件入口
 
-  window.__bmsIosEvent = function (raw) {
+  window.__bmsAndroidEvent = function (raw) {
     var ev;
     try { ev = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
     if (!ev || !ev.type) return;
@@ -2504,25 +2385,9 @@
         break;
       case 'system_theme':
         st.systemDark = !!data.dark;
-        break;
-
-      case 'widget_style':
-        st.widgetStyle = data.style === 'glass' ? 'glass' : 'solid';
-        savePrefs();
-        deliver(ev);
         publish();
         break;
 
-      case 'watch_state':
-        st.appleWatch = {
-          paired: !!data.paired,
-          appInstalled: !!data.appInstalled,
-          reachable: !!data.reachable
-        };
-        if (!st.appleWatch.paired) st.watchSelected = false;
-        deliver(ev);
-        publish();
-        break;
       case 'notify_state':
         // 系统通知权限的最终结果，决定"允许通知"按钮是否继续显示
         st.lowBattery.allowed = !!data.granted;
@@ -2530,7 +2395,7 @@
         publish();
         break;
       case 'deep_link':
-        // 锁屏实时活动上的「结束」按钮会带着 bmshud://ride/stop 回到 App
+        // 通知栏「结束」快捷入口会带着 bmshud://ride/stop 回到 App
         var deepUrl = String(data.url || '');
         if (deepUrl.indexOf('ride/stop') >= 0) {
           routeAction('stop_trip', {});
@@ -2571,7 +2436,6 @@
 
   loadDevices();
   loadPrefs();
-  post('watch_refresh', {});
   if (st.selectedId && !findDevice(st.selectedId)) st.selectedId = '';
 
   // 页面脚本可能较晚定义 onBmsNativeEvent，这里做一次补偿刷新
@@ -2583,5 +2447,5 @@
     }
   }, 200);
 
-  log('system', 'iOS 桥已注入 v' + VERSION);
+  log('system', '原生桥已注入 v' + VERSION);
 })();

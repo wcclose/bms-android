@@ -108,11 +108,7 @@ class MainActivity : Activity() {
             }
         }
 
-        // 把 iOS 的 messageHandlers 语义映射到 Android 的 JavascriptInterface
-        val shim = "(function(){window.webkit=window.webkit||{messageHandlers:{}};" +
-            "window.webkit.messageHandlers.bmsHost={postMessage:function(s){" +
-            "try{window.AndroidHost.post(String(s));}catch(e){}}};})();"
-
+        // 注入原生桥（安卓 JavascriptInterface，无跨平台兼容层）
         val bridgeSource = try {
             assets.open("web/native-bridge.js").bufferedReader().use { it.readText() }
         } catch (e: Exception) {
@@ -120,8 +116,7 @@ class MainActivity : Activity() {
         }
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            WebViewCompat.addDocumentStartJavaScript(webView, shim, setOf("*"))
-            WebViewCompat.addDocumentStartJavaScript(webView, "window.__BMS_IOS__ = " + bootstrapJson() + ";", setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(webView, "window.__BMS_ANDROID__ = " + bootstrapJson() + ";", setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(webView, bridgeSource, setOf("*"))
         }
 
@@ -166,7 +161,7 @@ class MainActivity : Activity() {
         val literal = JSONObject.quote(envelope.toString())
         runOnUiThread {
             try {
-                webView.evaluateJavascript("window.__bmsIosEvent && window.__bmsIosEvent($literal)", null)
+                webView.evaluateJavascript("window.__bmsAndroidEvent && window.__bmsAndroidEvent($literal)", null)
             } catch (e: Exception) {
             }
         }
@@ -249,10 +244,6 @@ class MainActivity : Activity() {
             "open_douyin" -> openExternal("snssdk1128://")
 
             "geocode_addresses" -> geocode(payload.optJSONArray("items"))
-
-            "widget_sync", "live_ride" -> { }
-            "watch_refresh", "open_widget_manager" ->
-                emit("toast", JSONObject().put("message", "安卓版暂无桌面小组件"))
 
             else -> emit("toast", JSONObject().put("message", "安卓版暂未实现：$action"))
         }
