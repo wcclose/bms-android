@@ -133,9 +133,17 @@
   var SUPPORTED = {
     jk: true, jbd: true, ant: true, xt: true, daly: true, yybms: true, mtxny: true,
     lanbao: true, fengrui: true, luxing: true, baolian: true, huajiyuan: true,
-    tianneng: true, tybms: true
+    tianneng: true, tybms: true, depai: true, byd: true, dianling: true
   };
-  var PARSED = { jk: true, lanbao: true, baolian: true, ant: true };
+  var PARSED = {
+    jk: true, lanbao: true, baolian: true, ant: true, jbd: true, xt: true,
+    daly: true, yybms: true, mtxny: true, fengrui: true, huajiyuan: true, tianneng: true,
+    luxing: true,
+    tybms: true,
+    depai: true,
+    byd: true,
+    dianling: true
+  };
 
   // 各协议的 GATT 通道（与 Android BleChannel.select 对齐），支持备用通道
   var CHANNELS = {
@@ -165,15 +173,33 @@
       { service: 'FF00', write: 'FF02', notify: 'FF01' }
     ],
     tianneng: [{ service: 'FFE0', write: 'FFE1', notify: 'FFE2' }],
-    tybms: [{ service: '8900', write: '8901', notify: '8901' }]
+    tybms: [
+      { service: '8900', write: '8901', notify: '8901' },
+      { service: 'FFE0', write: 'FFE1', notify: 'FFE1' }
+    ],
+    // 德派没有固定服务/特征：服务 UUID 形如 0x0FFxx 时现场挑选，见 pickDepaiChannel
+    depai: [],
+    // 比亚迪 F403 走 NUS 透传（BydAdapter.SERVICE / WRITE / NOTIFY）
+    byd: [{ service: '6E400001-B5A3-F393-E0A9-E50E24DCCA9E', write: '6E400002-B5A3-F393-E0A9-E50E24DCCA9E', notify: '6E400003-B5A3-F393-E0A9-E50E24DCCA9E' }],
+    // 电岭 dl_fc17 与其它协议相反：写 FFE1、通知 FFE2
+    dianling: [{ service: 'FFE0', write: 'FFE1', notify: 'FFE2' }]
   };
 
   var PROTOCOL_NAMES = {
     jk: '极空', jbd: '嘉佰达', ant: '蚂蚁', xt: 'XTBMS', daly: '达锂', yybms: '彦阳',
     mtxny: '明唐', lanbao: '蓝宝', fengrui: '峰锐', luxing: '陆行', baolian: '保锂安',
-    huajiyuan: '华集源', tianneng: '天能', tybms: 'TYBMS', xh: '小哈'
+    huajiyuan: '华集源', tianneng: '天能', tybms: 'TYBMS', xh: '小哈', depai: '德派',
+    byd: '比亚迪', dianling: '电岭'
   };
-  var VENDORS = { jk: 'JK', lanbao: 'LANBAO', baolian: 'BAOLIAN', ant: 'ANT' };
+  var VENDORS = {
+    jk: 'JK', lanbao: 'LANBAO', baolian: 'BAOLIAN', ant: 'ANT', jbd: 'JBD', xt: 'XT',
+    daly: 'DALY', yybms: 'YYBMS', mtxny: 'MTXNY', fengrui: 'FENGRUI', huajiyuan: 'HUAJIYUAN', tianneng: 'TIANNENG',
+    luxing: 'LUXING',
+    tybms: 'TYBMS',
+    depai: 'DEPAI',
+    byd: 'BYD',
+    dianling: 'DIANLING'
+  };
 
   // ---------------------------------------------------------------- 工具函数
 
@@ -181,6 +207,7 @@
   function u16le(b, i) { return (b[i] & 0xFF) | ((b[i + 1] & 0xFF) << 8); }
   function i16le(b, i) { var v = u16le(b, i); return v >= 0x8000 ? v - 0x10000 : v; }
   function u16be(b, i) { return ((b[i] & 0xFF) << 8) | (b[i + 1] & 0xFF); }
+  function i16be(b, i) { var v = u16be(b, i); return v >= 0x8000 ? v - 0x10000 : v; }
   function u32le(b, i) { return ((b[i] & 0xFF) | ((b[i + 1] & 0xFF) << 8) | ((b[i + 2] & 0xFF) << 16) | ((b[i + 3] & 0xFF) << 24)) >>> 0; }
   function i32le(b, i) { var v = u32le(b, i); return v >= 0x80000000 ? v - 0x100000000 : v; }
   function u32be(b, i) { return (((b[i] & 0xFF) << 24) | ((b[i + 1] & 0xFF) << 16) | ((b[i + 2] & 0xFF) << 8) | (b[i + 3] & 0xFF)) >>> 0; }
@@ -1206,17 +1233,23 @@
   function protocolFromName(name) {
     var n = String(name || '').toUpperCase();
     if (!n) return '';
+    // 德派（原版 ProtocolRegistry.match 把它放在最前，规则同 DepaiAdapter.named）
+    if (String(name || '').indexOf('德牌') >= 0 || n.indexOf('DEPAI') >= 0) return 'depai';
+    // 比亚迪（原版第二位 BydAdapter.named；NUS 服务要求放到 ble_ready 里判）
+    if (bydNamed(name)) return 'byd';
     if (n.indexOf('HBB') >= 0 && n.indexOf('SOC') >= 0) return 'xh';
     if (n.indexOf('XGBMS') >= 0 || n.indexOf('星光') >= 0 || n.indexOf('通用BMS') >= 0) return 'tybms';
     if (n.indexOf('ANT') === 0) return 'ant';
     if (n.indexOf('JK') === 0 || n.indexOf('JIKONG') === 0) return 'jk';
     if (n.indexOf('XT') === 0) return 'xt';
+    // 电岭（原版把 DIANLING 判断放在 DALY 之前，DL-BMS 前缀要抢在 DL- 前面）
+    if (n.indexOf('DL-BMS') === 0 || n.indexOf('DIANLING') >= 0 || n.indexOf('电岭') >= 0) return 'dianling';
     if (n.indexOf('DALY') >= 0 || n.indexOf('DL-') === 0) return 'daly';
     if (n.indexOf('YYBMS') >= 0 || n.indexOf('YY-') === 0) return 'yybms';
     if (n.indexOf('MTXNY') >= 0 || n.indexOf('MT-') === 0) return 'mtxny';
     if (n.indexOf('FENGRUI') >= 0) return 'fengrui';
     if (n.indexOf('BAOLIAN') >= 0 || n.indexOf('BLA') === 0) return 'baolian';
-    if (n.indexOf('HUAJIYUAN') >= 0 || n.indexOf('LJA') >= 0 || n.indexOf('LJB') >= 0 || n.indexOf('LK8625') >= 0) return 'huajiyuan';
+    if (n.indexOf('HUAJIYUAN') >= 0 || n.indexOf('LJA') >= 0 || n.indexOf('LJB') >= 0 || n.indexOf('LK8625') >= 0 || n.indexOf('HJY') >= 0) return 'huajiyuan';
     if (n.indexOf('TIANNENG') >= 0) return 'tianneng';
     return '';
   }
@@ -1297,6 +1330,8 @@
 
   function pickChannel(services) {
     var list = services || [];
+    // 德派的服务/特征都要运行时才知道，走动态挑选
+    if (st.protocol === 'depai') return pickDepaiChannel(list);
     var candidates = CHANNELS[st.protocol] || [];
     var i, j, item;
 
@@ -1374,7 +1409,14 @@
   }
 
   function onBleReady(services) {
-    var channel = pickChannel(services || []);
+    var list = services || [];
+    // 原版 ProtocolRegistry.match 对 BYD 还要求 NUS 服务在场：按名字识别成比亚迪、
+    // 但设备没上报 6E40… 服务时退回默认协议（手动选过协议的以界面为准）
+    if (st.protocol === 'byd' && !st.protocolExplicit && list.length && !bydNusService(list)) {
+      st.protocol = 'jk';
+      log('ble', '未上报 NUS 服务，比亚迪协议退回默认通道');
+    }
+    var channel = pickChannel(list);
     if (!channel) {
       st.lastFailure = '未找到可用 BLE 通道';
       log('ble', '可用通道：' + (describeServices(services) || '空'));
@@ -1447,6 +1489,19 @@
     link.buffer = new Uint8Array(0);
     link.awaitingData = false;
     antReset();
+    jbdReset();
+    xtReset();
+    luxingReset();
+    tybmsReset();
+    dalyReset();
+    yybmsReset();
+    mtxnyReset();
+    fengruiReset();
+    huajiyuanReset();
+    tiannengReset();
+    depaiReset();
+    bydReset();
+    dianlingReset();
   }
 
   function onBleData(hex) {
@@ -1491,6 +1546,19 @@
       if (protocol === 'jk') return extractJK(buffer);
       if (protocol === 'lanbao') return extractLanbao(buffer);
       if (protocol === 'baolian') return extractBaolian(buffer);
+      if (protocol === 'jbd') return extractJbd(buffer);
+      if (protocol === 'xt') return extractXt(buffer);
+      if (protocol === 'daly') return extractDaly(buffer);
+      if (protocol === 'yybms') return extractYybms(buffer);
+      if (protocol === 'mtxny') return extractMtxny(buffer);
+      if (protocol === 'fengrui') return extractFengrui(buffer);
+      if (protocol === 'huajiyuan') return extractHuajiyuan(buffer);
+      if (protocol === 'tianneng') return extractTianneng(buffer);
+      if (protocol === 'luxing') return extractLuxing(buffer);
+      if (protocol === 'tybms') return extractTybms(buffer);
+      if (protocol === 'depai') return extractDepai(buffer);
+      if (protocol === 'byd') return extractByd(buffer);
+      if (protocol === 'dianling') return extractDianling(buffer);
       if (protocol === 'ant') return antState.mode === 'legacy' ? antExtractLegacy(buffer) : antExtractV2(buffer);
       return { items: [], rest: new Uint8Array(0) };
     },
@@ -1504,6 +1572,19 @@
       }
       if (protocol === 'lanbao') return buildLanbaoPoll(tick);
       if (protocol === 'baolian') return [baolianCommand([30, 31, 32, 80][tick % 4])];
+      if (protocol === 'jbd') return jbdPoll();
+      if (protocol === 'xt') return xtPoll();
+      if (protocol === 'daly') return buildDalyPoll();
+      if (protocol === 'yybms') return buildYybmsPoll();
+      if (protocol === 'mtxny') return buildMtxnyPoll();
+      if (protocol === 'fengrui') return buildFengruiPoll();
+      if (protocol === 'huajiyuan') return buildHuajiyuanPoll(tick);
+      if (protocol === 'tianneng') return buildTiannengPoll();
+      if (protocol === 'luxing') return buildLuxingPoll();
+      if (protocol === 'tybms') return buildTybmsPoll(tick);
+      if (protocol === 'depai') return buildDepaiPoll();
+      if (protocol === 'byd') return buildBydPoll();
+      if (protocol === 'dianling') return buildDianlingPoll();
       if (protocol === 'ant') return antPoll();
       return [];
     },
@@ -1512,6 +1593,19 @@
       if (protocol === 'jk') return parseJK(frame);
       if (protocol === 'lanbao') return parseLanbao(frame);
       if (protocol === 'baolian') return parseBaolian(frame);
+      if (protocol === 'jbd') return parseJbd(frame);
+      if (protocol === 'xt') return parseXt(frame);
+      if (protocol === 'daly') return parseDaly(frame);
+      if (protocol === 'yybms') return parseYybms(frame);
+      if (protocol === 'mtxny') return parseMtxny(frame);
+      if (protocol === 'fengrui') return parseFengrui(frame);
+      if (protocol === 'huajiyuan') return parseHuajiyuan(frame);
+      if (protocol === 'tianneng') return parseTianneng(frame);
+      if (protocol === 'luxing') return parseLuxing(frame);
+      if (protocol === 'tybms') return parseTybms(frame);
+      if (protocol === 'depai') return parseDepai(frame);
+      if (protocol === 'byd') return parseByd(frame);
+      if (protocol === 'dianling') return parseDianling(frame);
       if (protocol === 'ant') {
         if (frame && frame.kind === 'legacy') return antDecodeLegacy(frame.bytes);
         if (frame && frame.kind === 'v2') {
@@ -1638,7 +1732,36 @@
     return frame;
   }
 
-  var lanbaoState = { staticReceived: false, packCounts: {}, packCells: {} };
+  var lanbaoState = { staticReceived: false, packCounts: {}, packCells: {}, serial: '', hw: '', fw: '', series: 0 };
+
+  // 原版 MeterAdapter.ascii：从 at 起取可打印 ASCII，遇到非可打印即停
+  function lanbaoAscii(frame, at, length) {
+    var text = '';
+    for (var i = at; i < at + length && i < frame.length; i++) {
+      var c = u8(frame, i);
+      if (c < 32 || c > 126) break;
+      text += String.fromCharCode(c);
+    }
+    return text.replace(/^\s+|\s+$/g, '');
+  }
+
+  // 1.0.8 新增的 153 字节静态信息帧（原版 decode 的 bArr.length == 153 分支）：
+  // 容量 = u32(64)/1000（0 < 值 ≤ 2000 才有效）、循环次数 = u16(73)（65535 视为空）；
+  // SN/硬件/固件/串数只做内部保存，不出 metrics 键
+  function lanbaoStatics(frame) {
+    lanbaoState.staticReceived = true;
+    lanbaoState.serial = lanbaoAscii(frame, 16, 16);
+    lanbaoState.hw = lanbaoAscii(frame, 32, 8);
+    lanbaoState.fw = lanbaoAscii(frame, 40, 8);
+    var series = u8(frame, 63);
+    lanbaoState.series = series <= 64 ? series : 0;
+    var metrics = {};
+    var capacity = u32be(frame, 64) / 1000;
+    if (capacity > 0 && capacity <= 2000) metrics.capacityAh = round(capacity, 2);
+    var cycles = u16be(frame, 73);
+    if (cycles !== 0xFFFF) metrics.cycles = cycles;
+    return metrics;
+  }
 
   function buildLanbaoPoll(tick) {
     var frames = [lanbaoCommand(1, 0, 98)];
@@ -1682,6 +1805,8 @@
     var declared = u16be(frame, 5);
     var body = frame.slice(7, 7 + declared);
     if (body.length < 9) return null;
+    // 153 字节静态帧按长度识别（请求侧对应 cmd 2 / 长度 134），不走实时解析
+    if (frame.length === 153) return lanbaoStatics(frame);
     var cmd = u8(body, 6);
     var sub = u8(body, 7);
     var length = u8(body, 8);
@@ -1689,10 +1814,7 @@
     if (payload.length !== length) return null;
 
     if (cmd === 2 && sub === 0) {
-      lanbaoState.staticReceived = true;
-      var capacity = payload.length >= 52 ? u32be(payload, 48) / 1000 : null;
-      var cycles = payload.length >= 59 ? u16be(payload, 57) : null;
-      return { capacityAh: capacity, cycles: cycles };
+      return lanbaoStatics(frame);
     }
     if (cmd === 3 || cmd === 4) {
       if (sub === 0 && payload.length) {
@@ -1890,6 +2012,3695 @@
       return result;
     }
     return null;
+  }
+
+  // ---------------------------------------------------------------- 嘉佰达（JBD）
+  // 请求：DD A5 <reg> 00 <chkHi> <chkLo> 77，应答：DD <reg> <status> <len> <载荷…> <chkHi> <chkLo> 77
+  // reg 03 基本状态 + 04 单体电压；0F 为 dd0f 出厂固件的组合帧
+  var jbdState = { mode: 'classic', request: 3, awaiting: 0, requestedAt: 0, basic: null, timeouts: 0 };
+
+  function jbdReset() {
+    jbdState.mode = 'classic';
+    jbdState.request = 3;
+    jbdState.awaiting = 0;
+    jbdState.requestedAt = 0;
+    jbdState.basic = null;
+    jbdState.timeouts = 0;
+  }
+
+  function jbdRead(reg) {
+    var chk = (-reg) & 0xFFFF;
+    return new Uint8Array([0xDD, 0xA5, reg & 0xFF, 0x00, (chk >>> 8) & 0xFF, chk & 0xFF, 0x77]);
+  }
+
+  function jbdPoll() {
+    var now = Date.now();
+    if (jbdState.awaiting) {
+      if (now - jbdState.requestedAt < 3000) return [];
+      jbdState.awaiting = 0;
+      jbdState.basic = null;
+      jbdState.timeouts += 1;
+      // 连续无应答时在 dd03/04 与 dd0f 组合帧之间切换，覆盖两种出厂固件
+      if (jbdState.timeouts >= 3) {
+        jbdState.timeouts = 0;
+        if (jbdState.mode === 'classic') {
+          jbdState.mode = 'combined';
+        } else {
+          jbdState.mode = 'classic';
+          jbdState.request = 3;
+        }
+      }
+    }
+    var reg = jbdState.mode === 'combined' ? 15 : jbdState.request;
+    jbdState.awaiting = reg;
+    jbdState.requestedAt = now;
+    return [jbdRead(reg)];
+  }
+
+  function extractJbd(buffer) {
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= 7) {
+      if (buffer[offset] !== 0xDD) { offset += 1; continue; }
+      var total = u8(buffer, offset + 3) + 7;
+      if (buffer.length - offset < total) break;
+      var raw = buffer.slice(offset, offset + total);
+      if (raw[total - 1] !== 0x77) { offset += 1; continue; }
+      var sum = u8(raw, 2) + u8(raw, 3);
+      for (var i = 4; i < total - 3; i++) sum = (sum + u8(raw, i)) & 0xFF;
+      if (((-sum) & 0xFFFF) !== u16be(raw, total - 3)) { offset += 1; continue; }
+      items.push({ reg: u8(raw, 1), status: u8(raw, 2), payload: raw.slice(4, total - 3) });
+      offset += total;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function jbdTemperatures(payload, at, count) {
+    var temps = [];
+    var valid = [];
+    for (var i = 0; i < count; i++) {
+      var t = (u16be(payload, at + i * 2) - 2731) / 10;
+      var ok = t >= -50 && t <= 150;
+      temps.push(ok ? round(t, 1) : null);
+      valid.push(ok);
+    }
+    return { temps: temps, valid: valid };
+  }
+
+  // 原版 JbdProtocol.snapshot 的取值范围校验，越界整帧丢弃
+  function jbdMetrics(basic, cells) {
+    if (!basic || !cells || !cells.length) return null;
+    if (cells.length !== basic.cellCount || basic.cellCount < 1 || basic.cellCount > 64) return null;
+    if (!(basic.soc >= 0 && basic.soc <= 100)) return null;
+    if (!(basic.voltage > 0 && basic.voltage <= 655.35)) return null;
+    if (!(basic.capacity > 0) || !(basic.remaining >= 0) || basic.remaining > basic.capacity * 1.05) return null;
+    if (!isFinite(basic.current) || Math.abs(basic.current) > 10000) return null;
+    var sum = 0;
+    for (var i = 0; i < cells.length; i++) {
+      if (!(cells[i] >= 0.5 && cells[i] <= 5.5)) return null;
+      sum += cells[i];
+    }
+    if (Math.abs(sum - basic.voltage) > Math.max(1, cells.length * 0.05)) return null;
+    var temps = basic.temperatures || [];
+    var best = null;
+    for (var t = 0; t < temps.length; t++) {
+      if (temps[t] == null) continue;
+      if (best === null || temps[t] > best) best = temps[t];
+    }
+    return {
+      voltageV: round(basic.voltage, 2),
+      currentA: round(basic.current, 2),
+      remainingAh: round(basic.remaining, 2),
+      capacityAh: round(basic.capacity, 2),
+      socPct: basic.soc,
+      cells: cells.map(function (v) { return round(v, 3); }),
+      cellCount: cells.length,
+      cellDeltaV: round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3),
+      temperaturesC: temps,
+      temperatureValid: basic.tempValid || [],
+      batteryC: best,
+      protectionBits: String(basic.protection || 0),
+      chargeMosState: !!basic.charge,
+      dischargeMosState: !!basic.discharge,
+      equilibriumState: basic.balanceBits !== 0,
+      cycles: basic.cycles > 0 && basic.cycles <= 100000 ? basic.cycles : null
+    };
+  }
+
+  function jbdBasic(payload) {
+    if (!payload || payload.length < 23) return null;
+    var tempCount = u8(payload, 22);
+    var tempEnd = tempCount * 2 + 23;
+    if (tempCount > 32 || payload.length < tempEnd) return null;
+    var flags = u8(payload, 20);
+    // 电流/容量单位：10 或 100，由标志位或尾部 0x88 特征决定
+    var scale = ((flags & 0x80) !== 0 || (payload.length > tempEnd && u8(payload, tempEnd) === 0x88)) ? 10 : 100;
+    var temps = jbdTemperatures(payload, 23, tempCount);
+    return {
+      voltage: u16be(payload, 0) / 100,
+      current: i16be(payload, 2) / scale,
+      remaining: u16be(payload, 4) / scale,
+      capacity: u16be(payload, 6) / scale,
+      cycles: u16be(payload, 8),
+      balanceBits: u16be(payload, 12) + u16be(payload, 14) * 65536,
+      protection: u16be(payload, 16),
+      soc: u8(payload, 19),
+      charge: (flags & 1) !== 0,
+      discharge: (flags & 2) !== 0,
+      cellCount: u8(payload, 21),
+      temperatures: temps.temps,
+      tempValid: temps.valid
+    };
+  }
+
+  function jbdCombined(payload) {
+    if (!payload || payload.length < 25) return null;
+    var ntcCount = u8(payload, 23);
+    var ntcEnd = ntcCount * 2 + 24;
+    if (ntcCount > 32 || payload.length <= ntcEnd) return null;
+    var cellCount = u8(payload, ntcEnd);
+    var cellStart = ntcCount * 2 + 25;
+    var cellEnd = cellCount * 2 + cellStart;
+    if (cellCount < 1 || cellCount > 64 || payload.length < cellEnd) return null;
+    var flags = u8(payload, 22);
+    var nominal = u16be(payload, 8) / 100;
+    var capacity = payload.length >= cellEnd + 19 ? u16be(payload, cellEnd + 17) / 100 : nominal;
+    if (!(capacity > 0)) capacity = nominal;
+    var temps = jbdTemperatures(payload, 24, ntcCount);
+    var cells = [];
+    for (var i = 0; i < cellCount; i++) cells.push(u16be(payload, cellStart + i * 2) / 1000);
+    return jbdMetrics({
+      voltage: u16be(payload, 1) / 100,
+      current: i16be(payload, 3) / 10,
+      remaining: u16be(payload, 6) / 100,
+      capacity: capacity,
+      cycles: 0,
+      balanceBits: u16be(payload, 16) + u16be(payload, 18) * 65536,
+      protection: u16be(payload, 10),
+      soc: u8(payload, 5),
+      charge: (flags & 1) !== 0,
+      discharge: (flags & 2) !== 0,
+      cellCount: cellCount,
+      temperatures: temps.temps,
+      tempValid: temps.valid
+    }, cells);
+  }
+
+  function parseJbd(frame) {
+    if (!frame || frame.status !== 0) return null;
+    if (frame.reg === 15) {
+      jbdState.mode = 'combined';
+      jbdState.timeouts = 0;
+      return jbdCombined(frame.payload);
+    }
+    if (frame.reg === 3) {
+      var basic = jbdBasic(frame.payload);
+      if (!basic) return null;
+      jbdState.mode = 'classic';
+      jbdState.timeouts = 0;
+      jbdState.awaiting = 0;
+      jbdState.basic = basic;
+      jbdState.request = 4;
+      return { capacityAh: basic.capacity > 0 ? round(basic.capacity, 2) : null, cycles: basic.cycles > 0 ? basic.cycles : null };
+    }
+    if (frame.reg === 4) {
+      jbdState.awaiting = 0;
+      var payload = frame.payload;
+      var cells = [];
+      if (payload.length >= 2 && payload.length <= 128 && payload.length % 2 === 0) {
+        for (var i = 0; i < payload.length; i += 2) cells.push(u16be(payload, i) / 1000);
+      }
+      var metrics = jbdMetrics(jbdState.basic, cells);
+      jbdState.basic = null;
+      jbdState.request = 3;
+      return metrics;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- XTBMS（JSON 文本协议）
+  var XT_READ_INFO = '{"type":"getInfo","key":"","value":0}';
+  var XT_READ_INFO_COMPACT = '{"type":"getInfo"}';
+  var XT_PROTECTION = 149796;
+  var xtState = { text: '', capacity: NaN, exact: true, modeAt: 0, sampledAt: 0, pending: [], nextAt: 0 };
+
+  function xtReset() {
+    xtState.text = '';
+    xtState.capacity = NaN;
+    xtState.exact = true;
+    xtState.modeAt = 0;
+    xtState.sampledAt = 0;
+    xtState.pending = [];
+    xtState.nextAt = 0;
+  }
+
+  function xtChunks(text) {
+    var bytes = [];
+    for (var i = 0; i < text.length; i++) bytes.push(text.charCodeAt(i) & 0xFF);
+    var out = [];
+    for (var j = 0; j < bytes.length; j += 20) out.push(new Uint8Array(bytes.slice(j, j + 20)));
+    return out;
+  }
+
+  function xtPoll() {
+    var now = Date.now();
+    if (xtState.pending.length) {
+      var one = [xtState.pending.shift()];
+      if (!xtState.pending.length) xtState.nextAt = now + 1500;
+      return one;
+    }
+    if (now < xtState.nextAt) return [];
+    // 5 秒无数据时在完整/精简取数指令之间切换，兼容不同固件
+    if (!xtState.sampledAt && now - xtState.modeAt >= 5000) {
+      xtState.exact = !xtState.exact;
+      xtState.modeAt = now;
+    }
+    xtState.pending = xtChunks(xtState.exact ? XT_READ_INFO : XT_READ_INFO_COMPACT);
+    var first = [xtState.pending.shift()];
+    if (!xtState.pending.length) xtState.nextAt = now + 1500;
+    return first;
+  }
+
+  // 花括号配对，忽略字符串内的括号
+  function xtObjectEnd(text) {
+    if (!text || text.charAt(0) !== '{') return -1;
+    var inString = false;
+    var escaped = false;
+    var depth = 0;
+    for (var i = 0; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (c === '\\') escaped = true;
+        else if (c === '"') inString = false;
+        continue;
+      }
+      if (c === '"') inString = true;
+      else if (c === '{') depth += 1;
+      else if (c === '}' && depth - 1 <= 0) return i;
+    }
+    return -1;
+  }
+
+  function extractXt(buffer) {
+    if (!buffer.length) return { items: [], rest: new Uint8Array(0) };
+    var text = '';
+    for (var i = 0; i < buffer.length; i++) text += String.fromCharCode(buffer[i] & 0xFF);
+    xtState.text += text.replace(/\u0000/g, '');
+    if (xtState.text.length > 4096) xtState.text = xtState.text.slice(-2048);
+    var items = [];
+    while (true) {
+      var start = xtState.text.indexOf('{');
+      if (start < 0) { xtState.text = ''; break; }
+      if (start > 0) xtState.text = xtState.text.slice(start);
+      var end = xtObjectEnd(xtState.text);
+      if (end < 0) break;
+      var chunk = xtState.text.slice(0, end + 1);
+      xtState.text = xtState.text.slice(end + 1);
+      try { items.push(JSON.parse(chunk)); } catch (e) { /* 非状态报文直接丢弃 */ }
+    }
+    return { items: items, rest: new Uint8Array(0) };
+  }
+
+  function xtNumber(value) {
+    if (typeof value === 'number') return isFinite(value) ? value : NaN;
+    if (typeof value === 'string') {
+      var n = Number(value.trim());
+      return isFinite(n) ? n : NaN;
+    }
+    return NaN;
+  }
+
+  function xtSwitch(value) {
+    var n = xtNumber(value);
+    if (n === 1) return true;
+    if (n === 0) return false;
+    return null;
+  }
+
+  function parseXt(payload) {
+    if (!payload || typeof payload !== 'object') return null;
+    var statusKeys = ['soc', 'packVoltage', 'packCurrent', 'cellVoltages', 'cycleCount', 'soh', 'csq', 'buildNo', 'faultStatus', 'batteryCapacity'];
+    var statusLike = false;
+    for (var k = 0; k < statusKeys.length; k++) {
+      if (Object.prototype.hasOwnProperty.call(payload, statusKeys[k])) { statusLike = true; break; }
+    }
+    if (!statusLike) return null;
+    var voltage = xtNumber(payload.packVoltage);
+    var current = xtNumber(payload.packCurrent);
+    var soc = xtNumber(payload.soc);
+    if (!(voltage >= 1 && voltage <= 1000)) return null;
+    if (!(current >= -10000 && current <= 10000)) return null;
+    if (!(soc >= 0 && soc <= 100)) return null;
+    var capacity = xtNumber(payload.batteryCapacity);
+    if (!(capacity > 0 && capacity <= 10000)) capacity = xtState.capacity;
+    if (!(capacity > 0)) return null;
+    var list = payload.cellVoltages;
+    if (!Array.isArray(list) || !list.length || list.length > 64) return null;
+    var cells = [];
+    for (var i = 0; i < list.length; i++) {
+      var v = xtNumber(list[i]);
+      if (!(v >= 0.5 && v <= 5.5)) return null;
+      cells.push(round(v, 3));
+    }
+    var socInt = Math.round(soc);
+    var mosTemp = xtNumber(payload.mosTemp);
+    var mosOk = mosTemp >= -50 && mosTemp <= 150;
+    var soh = xtNumber(payload.soh);
+    var fault = xtNumber(payload.faultStatus);
+    var cycles = xtNumber(payload.cycleCount);
+    xtState.capacity = capacity;
+    xtState.sampledAt = Date.now();
+    return {
+      voltageV: round(voltage, 2),
+      currentA: round(current, 2),
+      remainingAh: round(socInt * capacity / 100, 2),
+      capacityAh: round(capacity, 2),
+      socPct: socInt,
+      sohPct: soh >= 0 && soh <= 100 ? round(soh, 1) : null,
+      cells: cells,
+      cellCount: cells.length,
+      cellDeltaV: round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3),
+      temperaturesC: mosOk ? [round(mosTemp, 1)] : [],
+      temperatureValid: mosOk ? [true] : [],
+      mosC: mosOk ? round(mosTemp, 1) : null,
+      protectionBits: String((isFinite(fault) ? (fault & XT_PROTECTION) : 0)),
+      chargeMosState: xtSwitch(payload.chargeMos),
+      dischargeMosState: xtSwitch(payload.dischargeMos),
+      equilibriumState: xtSwitch(payload.isBalanced),
+      cycles: cycles > 0 && cycles <= 100000 ? Math.round(cycles) : null
+    };
+  }
+
+  // ---- 新增协议共用的小工具（与原版 ByteCodecKt / HudProtocolAdapter.merge 对齐）
+  // CRC16-Modbus（多项式 0xA001），与 ByteCodecKt.crc16Modbus 完全一致
+  function crc16Modbus(bytes, length) {
+    var crc = 0xFFFF;
+    var len = Math.min(length == null ? bytes.length : length, bytes.length);
+    for (var i = 0; i < len; i++) {
+      crc ^= (bytes[i] & 0xFF);
+      for (var b = 0; b < 8; b++) {
+        if (crc & 1) crc = (crc >>> 1) ^ 0xA001;
+        else crc >>>= 1;
+      }
+    }
+    return crc & 0xFFFF;
+  }
+
+  // 原版把 u16 高 16 位与低 16 位按字交换（readU32WordSwapBE）
+  function u32WordSwap(b, i) { return ((u16be(b, i) | (u16be(b, i + 2) << 16)) >>> 0); }
+
+  function concatBytes(a, b) {
+    var out = new Uint8Array(a.length + b.length);
+    out.set(a, 0);
+    out.set(b, a.length);
+    return out;
+  }
+
+  function indexOfBytes(buffer, from, pattern) {
+    for (var i = Math.max(0, from); i + pattern.length <= buffer.length; i++) {
+      var hit = true;
+      for (var j = 0; j < pattern.length; j++) {
+        if ((buffer[i + j] & 0xFF) !== pattern[j]) { hit = false; break; }
+      }
+      if (hit) return i;
+    }
+    return -1;
+  }
+
+  // 单体电压进 metrics：原版要求 ≥2 节有效才采纳
+  function hudCells(metrics, cells) {
+    if (!cells || cells.length < 2) return metrics;
+    metrics.cells = cells;
+    metrics.cellCount = cells.length;
+    metrics.cellDeltaV = round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3);
+    return metrics;
+  }
+
+  // 温度进 metrics；preferred 对应原版 C1344e.l（电池温度），为空时退回第一个可用温度
+  function hudTemps(metrics, temps, preferred) {
+    if (!temps || !temps.length) {
+      if (preferred != null) metrics.batteryC = preferred;
+      return metrics;
+    }
+    metrics.temperaturesC = temps;
+    metrics.temperatureValid = temps.map(function () { return true; });
+    if (preferred != null) metrics.batteryC = preferred;
+    else if (metrics.batteryC == null) metrics.batteryC = temps[0];
+    return metrics;
+  }
+
+  // ---------------------------------------------------------------- 达锂（DALY）
+  // 三套固件：D2 读 210 起 62 个寄存器（整帧 160 字节）；P81 先写 129/372=162 再读 129 的 0/64、65/62、256/81；
+  // A5 是 A5 80 <cmd> 08 的 13 字节帧。校验：A5 用累加和，其余用 CRC16-Modbus（高字节在前）
+  var dalyState = { variant: 'unknown', step: 0, lastAt: 0, cellCount: 0, tempCount: 0, cells: [], temps: [] };
+
+  function dalyReset() {
+    dalyState.variant = 'unknown';
+    dalyState.step = 0;
+    dalyState.lastAt = 0;
+    dalyState.cellCount = 0;
+    dalyState.tempCount = 0;
+    dalyState.cells = [];
+    dalyState.temps = [];
+  }
+
+  // 原版 ProtocolCommandsKt.buildDalyReadCommand：CRC 高字节在前
+  function dalyReadCommand(slave, start, count) {
+    var frame = new Uint8Array(8);
+    frame[0] = slave & 0xFF;
+    frame[1] = 0x03;
+    frame[2] = (start >>> 8) & 0xFF;
+    frame[3] = start & 0xFF;
+    frame[4] = (count >>> 8) & 0xFF;
+    frame[5] = count & 0xFF;
+    var crc = crc16Modbus(frame, 6);
+    frame[6] = (crc >>> 8) & 0xFF;
+    frame[7] = crc & 0xFF;
+    return frame;
+  }
+
+  // 原版 ProtocolCommandsKt.buildDalyWriteSingleCommand
+  function dalyWriteSingle(slave, reg, value) {
+    var frame = new Uint8Array(8);
+    frame[0] = slave & 0xFF;
+    frame[1] = 0x06;
+    frame[2] = (reg >>> 8) & 0xFF;
+    frame[3] = reg & 0xFF;
+    frame[4] = (value >>> 8) & 0xFF;
+    frame[5] = value & 0xFF;
+    var crc = crc16Modbus(frame, 6);
+    frame[6] = (crc >>> 8) & 0xFF;
+    frame[7] = crc & 0xFF;
+    return frame;
+  }
+
+  // 原版 ProtocolCommandsKt.buildDalyA5Command：A5 80 <cmd> 08 + 8 个 0 + 累加和
+  function dalyA5Command(cmd) {
+    var frame = new Uint8Array(13);
+    frame[0] = 0xA5;
+    frame[1] = 0x80;
+    frame[2] = cmd & 0xFF;
+    frame[3] = 0x08;
+    frame[12] = checksum8(frame, 12);
+    return frame;
+  }
+
+  // 对应原版 DalyProtocol.commands()：UNKNOWN 时三套全发
+  function dalyCommandList() {
+    var mode = dalyState.variant;
+    var list = [];
+    if (mode === 'p81' || mode === 'unknown') {
+      list.push(dalyWriteSingle(129, 372, 162));
+      list.push(dalyReadCommand(129, 0, 64));
+      list.push(dalyReadCommand(129, 65, 62));
+      list.push(dalyReadCommand(129, 256, 81));
+    }
+    if (mode === 'd2' || mode === 'unknown') list.push(dalyReadCommand(210, 0, 62));
+    if (mode === 'a5' || mode === 'unknown') {
+      var cmds = [144, 147, 148, 149, 150];
+      for (var i = 0; i < cmds.length; i++) list.push(dalyA5Command(cmds[i]));
+    }
+    return list;
+  }
+
+  // 每 600ms 推进 2 帧；8 秒没有可用帧就退回三套混发，避免锁在错误的固件变体上
+  function buildDalyPoll() {
+    var now = Date.now();
+    if (dalyState.variant !== 'unknown' && dalyState.lastAt && now - dalyState.lastAt > 8000) {
+      dalyState.variant = 'unknown';
+      dalyState.step = 0;
+    }
+    var list = dalyCommandList();
+    if (!list.length) return [];
+    var out = [];
+    var take = Math.min(2, list.length);
+    for (var i = 0; i < take; i++) {
+      out.push(list[dalyState.step % list.length]);
+      dalyState.step += 1;
+    }
+    return out;
+  }
+
+  // 原版 DalyProtocol.Companion.expectedLength
+  function dalyFrameLength(buffer, at) {
+    if (buffer.length - at < 1) return 0;
+    if (u8(buffer, at) === 0xA5) return 13;
+    if (buffer.length - at < 3) return 0;
+    var fn = u8(buffer, at + 1);
+    if (fn === 3) return u8(buffer, at + 2) + 5;
+    if (fn === 6 || fn === 16) return 8;
+    return 0;
+  }
+
+  function dalyChecksumOk(frame, total) {
+    if (u8(frame, 0) === 0xA5) return checksum8(frame, total - 1) === u8(frame, total - 1);
+    var crc = crc16Modbus(frame, total - 2);
+    return crc === (((u8(frame, total - 1) | (u8(frame, total - 2) << 8)) & 0xFFFF));
+  }
+
+  // 对应 FrameAssembler.pushDaly
+  function extractDaly(buffer) {
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= 5) {
+      var head = u8(buffer, offset);
+      var next = u8(buffer, offset + 1);
+      var start = head === 0xA5 || ((head === 210 || head === 81 || head === 129) && (next === 3 || next === 6 || next === 16));
+      if (!start) { offset += 1; continue; }
+      var total = dalyFrameLength(buffer, offset);
+      if (!total) { offset += 1; continue; }
+      if (total < 5 || total >= 181) { offset += 1; continue; }
+      if (buffer.length - offset < total) break;
+      var frame = buffer.slice(offset, offset + total);
+      if (!dalyChecksumOk(frame, total)) { offset += 1; continue; }
+      items.push(frame);
+      offset += total;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function dalyParseA5(frame) {
+    if (u8(frame, 3) !== 8) return {};
+    var cmd = u8(frame, 2);
+    var now = Date.now();
+    if (cmd === 144) {
+      var voltage = u16be(frame, 4) * 0.1;
+      var current = (u16be(frame, 8) - 30000) * 0.1;
+      var soc = u16be(frame, 10) * 0.1;
+      if (!(voltage >= 5 && voltage <= 1000) || !(soc >= 0 && soc <= 100)) return {};
+      dalyState.variant = 'a5';
+      dalyState.lastAt = now;
+      return { voltageV: round(voltage, 2), currentA: round(current, 2), socPct: Math.round(soc) };
+    }
+    if (cmd === 147) {
+      dalyState.variant = 'a5';
+      dalyState.lastAt = now;
+      return {
+        remainingAh: round(u32be(frame, 8) * 0.001, 2),
+        chargeMosState: u8(frame, 5) !== 0,
+        dischargeMosState: u8(frame, 6) !== 0
+      };
+    }
+    if (cmd === 148) {
+      dalyState.variant = 'a5';
+      dalyState.lastAt = now;
+      dalyState.cellCount = Math.min(u8(frame, 4), 64);
+      dalyState.tempCount = Math.min(u8(frame, 5), 8);
+      dalyState.cells = [];
+      dalyState.temps = [];
+      return {};
+    }
+    if (cmd === 149) {
+      var page = Math.max(u8(frame, 4), 1);
+      for (var i = 0; i < 3; i++) {
+        var index = (page - 1) * 3 + i;
+        if (dalyState.cellCount > 0 && index >= dalyState.cellCount) continue;
+        var v = u16be(frame, i * 2 + 5) * 0.001;
+        if (!(v >= 0.5 && v <= 6)) continue;
+        while (dalyState.cells.length <= index) dalyState.cells.push(null);
+        dalyState.cells[index] = round(v, 3);
+      }
+      dalyState.variant = 'a5';
+      dalyState.lastAt = now;
+      return hudCells({}, dalyState.cells.filter(function (x) { return x != null; }));
+    }
+    if (cmd === 150) {
+      var tpage = Math.max(u8(frame, 4), 1);
+      for (var j = 0; j < 7; j++) {
+        var slot = (tpage - 1) * 7 + j;
+        if (dalyState.tempCount > 0 && slot >= dalyState.tempCount) continue;
+        var raw = u8(frame, j + 5);
+        if (raw === 0) continue;
+        var t = raw - 40;
+        if (!(t >= -60 && t <= 150)) continue;
+        while (dalyState.temps.length <= slot) dalyState.temps.push(null);
+        dalyState.temps[slot] = round(t, 1);
+      }
+      dalyState.variant = 'a5';
+      dalyState.lastAt = now;
+      var temps = dalyState.temps.filter(function (x) { return x != null; });
+      // 原版把 c1344e.k/l 填成排序后的前两个温度，merge 用 l 当电池温度
+      return hudTemps({}, temps, temps.length > 1 ? temps[1] : null);
+    }
+    return {};
+  }
+
+  function dalyParseD2(frame) {
+    var len = u8(frame, 2);
+    if (!(len >= 124 && len <= 160)) return {};
+    var cellCount = Math.min(u16be(frame, 101), 64);
+    if (cellCount <= 0) return {};
+    var cells = [];
+    for (var i = 0; i < cellCount; i++) {
+      var v = u16be(frame, i * 2 + 3) * 0.001;
+      if (v >= 0.5 && v <= 6) cells.push(round(v, 3));
+    }
+    var tempCount = Math.min(u16be(frame, 103), 8);
+    var temps = [];
+    for (var j = 0; j < tempCount; j++) {
+      var t = u16be(frame, j * 2 + 67) - 40;
+      if (t >= -60 && t <= 150) temps.push(round(t, 1));
+    }
+    var voltage = u16be(frame, 83) * 0.1;
+    var current = (u16be(frame, 85) - 30000) * 0.1;
+    var soc = u16be(frame, 87) * 0.1;
+    if (!(voltage >= 5 && voltage <= 1000) || !(soc >= 0 && soc <= 100)) return {};
+    dalyState.variant = 'd2';
+    dalyState.lastAt = Date.now();
+    var metrics = hudCells({}, cells);
+    metrics.voltageV = round(voltage, 2);
+    metrics.currentA = round(current, 2);
+    metrics.socPct = Math.round(soc);
+    metrics.remainingAh = round(u16be(frame, 99) * 0.1, 2);
+    // 原版：长度 160 的帧在 135 处还有 MOS 温度
+    if (len === 160) metrics.mosC = round(u16be(frame, 135) - 40, 1);
+    hudTemps(metrics, temps, temps.length > 1 ? temps[1] : null);
+    metrics.chargeMosState = u16be(frame, 109) !== 0;
+    metrics.dischargeMosState = u16be(frame, 111) !== 0;
+    metrics.equilibriumState = u16be(frame, 107) !== 0;
+    return metrics;
+  }
+
+  // P81 系列：寄存器 i 在 3 + 2i；状态寄存器 i 在 3 + 2(i-65)
+  function dalyP81Register(frame, index) { return u16be(frame, index * 2 + 3); }
+  function dalyP81StatusRegister(frame, index) { return u16be(frame, (index - 65) * 2 + 3); }
+
+  function dalyP81Temp(raw) {
+    if (raw === 0 || raw === 255) return null;
+    var t = raw - 40;
+    return (t >= -60 && t <= 150) ? round(t, 1) : null;
+  }
+
+  function dalyParseP81Cells(frame) {
+    var count = Math.min(dalyP81Register(frame, 60), 48);
+    if (count <= 0) return {};
+    var cells = [];
+    for (var i = 0; i < count; i++) {
+      var v = dalyP81Register(frame, i) * 0.001;
+      if (v >= 0.5 && v <= 6) cells.push(round(v, 3));
+    }
+    var tempCount = Math.min(dalyP81Register(frame, 61), 8);
+    var temps = [];
+    for (var j = 0; j < tempCount; j++) {
+      var t = dalyP81Temp(dalyP81Register(frame, j + 48));
+      if (t != null) temps.push(t);
+    }
+    var voltage = dalyP81Register(frame, 56) * 0.1;
+    var current = (dalyP81Register(frame, 57) - 30000) * 0.1;
+    var soc = dalyP81Register(frame, 58) * 0.1;
+    if (!(voltage >= 5 && voltage <= 1000) || !(soc >= 0 && soc <= 100)) return {};
+    dalyState.variant = 'p81';
+    dalyState.lastAt = Date.now();
+    var metrics = hudCells({ voltageV: round(voltage, 2), currentA: round(current, 2), socPct: Math.round(soc) }, cells);
+    return hudTemps(metrics, temps);
+  }
+
+  function dalyParseP81Status(frame) {
+    var mos = dalyP81Temp(dalyP81StatusRegister(frame, 90));
+    var battery = dalyP81Temp(dalyP81StatusRegister(frame, 67));
+    var remaining = dalyP81StatusRegister(frame, 75) * 0.1;
+    var balance = dalyP81StatusRegister(frame, 77) !== 0;
+    dalyState.variant = 'p81';
+    dalyState.lastAt = Date.now();
+    var metrics = {};
+    if (remaining >= 0 && remaining <= 100000) metrics.remainingAh = round(remaining, 2);
+    if (battery != null) metrics.batteryC = battery;
+    if (mos != null) metrics.mosC = mos;
+    var list = [];
+    if (battery != null) list.push(battery);
+    if (mos != null) list.push(mos);
+    if (list.length) {
+      metrics.temperaturesC = list;
+      metrics.temperatureValid = list.map(function () { return true; });
+    }
+    metrics.chargeMosState = dalyP81StatusRegister(frame, 82) !== 0;
+    metrics.dischargeMosState = dalyP81StatusRegister(frame, 83) !== 0;
+    metrics.equilibriumState = balance;
+    return metrics;
+  }
+
+  function dalyParseP81Capacity(frame) {
+    var capacity = u32be(frame, 21) * 0.001;
+    var backup = u32be(frame, 25) * 0.001;
+    if (!(capacity > 0) || capacity > 100000) capacity = backup;
+    if (!(capacity > 0) || capacity > 100000) return {};
+    dalyState.variant = 'p81';
+    dalyState.lastAt = Date.now();
+    return { capacityAh: round(capacity, 2) };
+  }
+
+  function parseDaly(frame) {
+    var head = u8(frame, 0);
+    var fn = u8(frame, 1);
+    // 0x06 / 0x10 写寄存器应答：只说明初始化通道通了，没有指标
+    if (head !== 0xA5 && (fn === 6 || fn === 16)) {
+      dalyState.lastAt = Date.now();
+      return {};
+    }
+    if (head === 0xA5) return dalyParseA5(frame);
+    if (head === 210 && fn === 3) return dalyParseD2(frame);
+    if ((head === 81 || head === 129) && fn === 3) {
+      var sub = u8(frame, 2);
+      if (sub === 128) return dalyParseP81Cells(frame);
+      if (sub === 124) return dalyParseP81Status(frame);
+      if (sub === 162) return dalyParseP81Capacity(frame);
+    }
+    return {};
+  }
+
+  // ---------------------------------------------------------------- 彦阳（YYBMS）
+  // 标准 Modbus 读帧：<slave> 03 <len> <载荷…> <crcLo> <crcHi>；先扫地址再按 0x3F/4 寄存器的 8 字节识别 A/B 协议
+  var yybmsState = {
+    variant: 'unknown', slave: 1, slaveResolved: false, step: 0, lastAt: 0,
+    aCellCount: 0, cells: [], bCellCount: 0, mosTempCount: 0, balanceTempCount: 0, layoutKnown: false
+  };
+
+  function yybmsReset() {
+    yybmsState.variant = 'unknown';
+    yybmsState.slave = 1;
+    yybmsState.slaveResolved = false;
+    yybmsState.step = 0;
+    yybmsState.lastAt = 0;
+    yybmsState.aCellCount = 0;
+    yybmsState.cells = [];
+    yybmsState.bCellCount = 0;
+    yybmsState.mosTempCount = 0;
+    yybmsState.balanceTempCount = 0;
+    yybmsState.layoutKnown = false;
+  }
+
+  // 原版 ProtocolCommandsKt.buildYybmsReadCommand：CRC 低字节在前
+  function yybmsReadCommand(slave, start, count) {
+    var frame = new Uint8Array(8);
+    frame[0] = slave & 0xFF;
+    frame[1] = 0x03;
+    frame[2] = (start >>> 8) & 0xFF;
+    frame[3] = start & 0xFF;
+    frame[4] = (count >>> 8) & 0xFF;
+    frame[5] = count & 0xFF;
+    var crc = crc16Modbus(frame, 6);
+    frame[6] = crc & 0xFF;
+    frame[7] = (crc >>> 8) & 0xFF;
+    return frame;
+  }
+
+  function yybmsValidSlave(addr) { return addr >= 1 && addr < 248; }
+
+  function yybmsCommandList() {
+    var addr = yybmsValidSlave(yybmsState.slave) ? yybmsState.slave : 1;
+    var list = [yybmsReadCommand(addr, 63, 4)];
+    if (yybmsState.variant === 'a') {
+      list.push(yybmsReadCommand(addr, 1, 47));
+      list.push(yybmsReadCommand(addr, 48, 42));
+      list.push(yybmsReadCommand(addr, 90, 22));
+    } else if (yybmsState.variant === 'b') {
+      list.push(yybmsReadCommand(addr, 1, 79));
+      list.push(yybmsReadCommand(addr, 80, 80));
+    } else if (!yybmsState.slaveResolved) {
+      list.unshift(yybmsReadCommand(0, 0, 1));
+    }
+    return list;
+  }
+
+  // 每 600ms 推进 2 帧；8 秒没有可用帧就退回地址扫描 + 协议重新识别
+  function buildYybmsPoll() {
+    var now = Date.now();
+    if (yybmsState.lastAt && now - yybmsState.lastAt > 8000) {
+      yybmsState.variant = 'unknown';
+      yybmsState.slaveResolved = false;
+      yybmsState.aCellCount = 0;
+      yybmsState.cells = [];
+      yybmsState.layoutKnown = false;
+      yybmsState.step = 0;
+      yybmsState.lastAt = now;
+    }
+    var list = yybmsCommandList();
+    if (!list.length) return [];
+    var out = [];
+    var take = Math.min(2, list.length);
+    for (var i = 0; i < take; i++) {
+      out.push(list[yybmsState.step % list.length]);
+      yybmsState.step += 1;
+    }
+    return out;
+  }
+
+  // 原版 YybmsProtocol.Companion.isReadFrame
+  function yybmsReadFrameOk(frame) {
+    if (frame.length < 5 || u8(frame, 1) !== 3) return false;
+    var count = u8(frame, 2);
+    if (frame.length !== count + 5 || count + 5 > 260) return false;
+    var at = count + 3;
+    return crc16Modbus(frame, at) === (((u8(frame, at + 1) << 8) | u8(frame, at)) & 0xFFFF);
+  }
+
+  function extractYybms(buffer) {
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= 5) {
+      if (u8(buffer, offset + 1) !== 3) { offset += 1; continue; }
+      var total = u8(buffer, offset + 2) + 5;
+      if (total < 5 || total >= 261) { offset += 1; continue; }
+      if (buffer.length - offset < total) break;
+      var frame = buffer.slice(offset, offset + total);
+      if (!yybmsReadFrameOk(frame)) { offset += 1; continue; }
+      items.push(frame);
+      offset += total;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function yybmsDetectSlave(frame) {
+    if (frame.length !== 7 || u8(frame, 2) !== 2) return null;
+    if (u8(frame, 3) === 0 && u8(frame, 0) === u8(frame, 4) && yybmsValidSlave(u8(frame, 4))) return u8(frame, 4);
+    if (u8(frame, 0) === u8(frame, 3) && yybmsValidSlave(u8(frame, 3))) return u8(frame, 3);
+    return null;
+  }
+
+  // 原版 YybmsProtocol.resetVariant
+  function yybmsResetVariant() {
+    yybmsState.aCellCount = 0;
+    yybmsState.cells = [];
+    yybmsState.variant = 'unknown';
+    yybmsState.bCellCount = 0;
+    yybmsState.mosTempCount = 0;
+    yybmsState.balanceTempCount = 0;
+    yybmsState.layoutKnown = false;
+  }
+
+  function yybmsSetVariant(variant) {
+    if (yybmsState.variant === variant) return;
+    yybmsResetVariant();
+    yybmsState.variant = variant;
+  }
+
+  function yybmsRememberSlave(addr, mayReset) {
+    if (!yybmsValidSlave(addr)) return;
+    var changed = addr !== yybmsState.slave;
+    yybmsState.slave = addr;
+    yybmsState.slaveResolved = true;
+    if (changed && mayReset) yybmsResetVariant();
+  }
+
+  function yybmsTemperature(raw) {
+    if (raw === 0 || raw === 166) return null;
+    var t = raw - 40;
+    return (t >= -60 && t <= 150) ? t : null;
+  }
+
+  function yybmsResolveCapacity(primary, backup) {
+    if (primary > 0 && primary < 5000) return primary;
+    if (backup > 0 && backup < 5000) return backup;
+    return null;
+  }
+
+  // 原版 readBSoc：i16 按 2.5 取整后 ×0.4
+  function yybmsBSoc(raw) {
+    var v = raw;
+    if (v & 0x80) v -= 256;
+    var scaled = v * 2.5;
+    if (isFinite(scaled)) scaled = scaled > 0 ? Math.floor(scaled) : Math.ceil(scaled);
+    return scaled * 0.4;
+  }
+
+  function yybmsCells() { return yybmsState.cells.filter(function (x) { return x != null; }); }
+
+  function yybmsStoreCell(index, value) {
+    if (!(value >= 0.5 && value <= 6)) return;
+    while (yybmsState.cells.length <= index) yybmsState.cells.push(null);
+    yybmsState.cells[index] = round(value, 3);
+  }
+
+  function yybmsParseA1(payload) {
+    var cellCount = Math.min(u8(payload, 12), 25);
+    var tempCount = Math.min(u8(payload, 13), 4);
+    yybmsState.aCellCount = cellCount;
+    yybmsState.cells = [];
+    var limit = Math.min(cellCount, 18);
+    for (var i = 0; i < limit; i++) yybmsStoreCell(i, u16be(payload, i * 2 + 44) * 0.001);
+    var voltage = u32WordSwap(payload, 22) * 0.001;
+    var current = i16be(payload, 26) * 0.01;
+    var soc = u16be(payload, 38) * 0.4;
+    var capacity = yybmsResolveCapacity(u16be(payload, 42) * 0.1, u16be(payload, 40) * 0.1);
+    var sensors = [81, 80, 83, 82];
+    var temps = [];
+    for (var k = 0; k < tempCount; k++) {
+      var t = yybmsTemperature(u8(payload, sensors[k]));
+      if (t != null) temps.push(round(t, 1));
+    }
+    yybmsState.lastAt = Date.now();
+    var metrics = {};
+    if (voltage >= 5 && voltage <= 1000) metrics.voltageV = round(voltage, 2);
+    if (Math.abs(current) <= 2000) metrics.currentA = round(current, 2);
+    if (soc >= 0 && soc <= 100) metrics.socPct = Math.round(soc);
+    if (capacity != null) {
+      metrics.capacityAh = round(capacity, 2);
+      if (soc >= 0 && soc <= 100) metrics.remainingAh = round(soc / 100 * capacity, 2);
+    }
+    hudCells(metrics, yybmsCells());
+    hudTemps(metrics, temps);
+    var cycles = u32WordSwap(payload, 18);
+    if (cycles > 0 && cycles <= 100000) metrics.cycles = cycles;
+    return metrics;
+  }
+
+  function yybmsParseA2(payload) {
+    var count = yybmsState.aCellCount;
+    if (count >= 19) {
+      var limit = Math.min(count, 25);
+      for (var i = 18; i < limit; i++) yybmsStoreCell(i, u16be(payload, (i - 18) * 2 + 40) * 0.001);
+    }
+    var alarm = u16be(payload, 36);
+    var status = u8(payload, 38);
+    var soc = u8(payload, 80);
+    yybmsState.lastAt = Date.now();
+    var metrics = {};
+    hudCells(metrics, yybmsCells());
+    if (alarm !== 0) metrics.protectionBits = String(alarm);
+    if (soc >= 0 && soc <= 100) metrics.socPct = soc;
+    metrics.chargeMosState = (status & 16) !== 0;
+    metrics.dischargeMosState = (status & 1) !== 0;
+    return metrics;
+  }
+
+  function yybmsParseA3(payload) {
+    yybmsState.lastAt = Date.now();
+    return { dischargeMosState: u32WordSwap(payload, 40) !== 0 };
+  }
+
+  function yybmsParseB1(payload) {
+    var voltage = u32le(payload, 150) / 1000;
+    var current = i16le(payload, 154) / 100;
+    if (!(voltage >= 5 && voltage <= 1000) || Math.abs(current) > 2000) return {};
+    yybmsState.bCellCount = clamp(u8(payload, 148), 0, 25);
+    yybmsState.mosTempCount = clamp(u8(payload, 104), 0, 1);
+    yybmsState.balanceTempCount = clamp(u8(payload, 105), 0, 1);
+    yybmsState.layoutKnown = true;
+    yybmsState.lastAt = Date.now();
+    var metrics = { voltageV: round(voltage, 2), currentA: round(current, 2) };
+    var cycles = u32le(payload, 140);
+    if (cycles > 0 && cycles <= 100000) metrics.cycles = cycles;
+    return metrics;
+  }
+
+  function yybmsParseB2(payload) {
+    var count = yybmsState.bCellCount > 0 ? yybmsState.bCellCount : 25;
+    var cells = [];
+    for (var i = 0; i < count; i++) {
+      var v = u16le(payload, i * 2 + 2) * 0.001;
+      if (v >= 0.5 && v <= 6) cells.push(round(v, 3));
+    }
+    var temps = [];
+    for (var j = 66; j < 68; j++) {
+      var t = yybmsTemperature(u8(payload, j));
+      if (t != null) temps.push(round(t, 1));
+    }
+    for (var k = 68; k < 74; k++) {
+      if (u8(payload, k) === 0) continue;
+      var t2 = yybmsTemperature(u8(payload, k));
+      if (t2 != null) temps.push(round(t2, 1));
+    }
+    var mos = (!yybmsState.layoutKnown || yybmsState.mosTempCount === 1) ? yybmsTemperature(u8(payload, 64)) : null;
+    var balance = (!yybmsState.layoutKnown || yybmsState.balanceTempCount === 1) ? yybmsTemperature(u8(payload, 65)) : null;
+    var soc = yybmsBSoc(u8(payload, 80));
+    var capacity = yybmsResolveCapacity(u16le(payload, 76) / 10, u16le(payload, 78) / 10);
+    var status = u32le(payload, 144);
+    // 原版 B1/B2 的电流没做量纲换算，这里按 0.01A 还原（与 B1 的 /100 一致）
+    var current = i16le(payload, 0) / 100;
+    yybmsState.lastAt = Date.now();
+    var metrics = {};
+    if (soc >= 0 && soc <= 100) metrics.socPct = Math.round(soc);
+    if (capacity != null) {
+      metrics.capacityAh = round(capacity, 2);
+      if (soc >= 0 && soc <= 100) metrics.remainingAh = round(soc / 100 * capacity, 2);
+    }
+    if (Math.abs(current) <= 2000) metrics.currentA = round(current, 2);
+    if (mos != null) metrics.mosC = round(mos, 1);
+    hudCells(metrics, cells);
+    hudTemps(metrics, temps, balance != null ? round(balance, 1) : null);
+    metrics.chargeMosState = (status & 2) === 0;
+    metrics.dischargeMosState = (status & 1) === 0;
+    metrics.equilibriumState = u32le(payload, 118) === 0;
+    return metrics;
+  }
+
+  function parseYybms(frame) {
+    if (!yybmsReadFrameOk(frame)) return null;
+    var count = u8(frame, 2);
+    var payload = frame.slice(3, count + 3);
+    if (count === 2) {
+      var slave = yybmsDetectSlave(frame);
+      if (slave == null) return null;
+      yybmsRememberSlave(slave, true);
+      return {};
+    }
+    yybmsRememberSlave(u8(frame, 0), false);
+    if (count === 8) {
+      // 0x4D444253（"MDBS"）代表 B 协议，其余按 A 协议
+      yybmsSetVariant(u32le(payload, 0) === 0x4D444253 ? 'b' : 'a');
+      return {};
+    }
+    if (yybmsState.variant === 'a') {
+      if (count === 94) return yybmsParseA1(payload);
+      if (count === 84) return yybmsParseA2(payload);
+      if (count === 44) return yybmsParseA3(payload);
+    } else if (yybmsState.variant === 'b') {
+      if (count === 158) return yybmsParseB1(payload);
+      if (count === 160) return yybmsParseB2(payload);
+    }
+    return {};
+  }
+
+  // ---------------------------------------------------------------- 明唐（MTXNY）
+  // 文本指令 stateread，模块回一段 TLV（<reg u16be> <len u8> <值>），以 "[END]" 分隔
+  var MTXNY_END = [91, 69, 78, 68, 93];
+  var mtxnyState = { lastAt: 0 };
+
+  function mtxnyReset() { mtxnyState.lastAt = 0; }
+
+  function buildMtxnyPoll() { return [fromHex('737461746572656164')]; }
+
+  function extractMtxny(buffer) {
+    var items = [];
+    var offset = 0;
+    while (true) {
+      var idx = indexOfBytes(buffer, offset, MTXNY_END);
+      if (idx < 0) break;
+      if (idx > offset) items.push(buffer.slice(offset, idx));
+      offset = idx + MTXNY_END.length;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function mtxnyStatusFrame(frame) {
+    var len = frame.length;
+    if (len < 4 || len > 8192) return null;
+    if (u8(frame, 0) === 0xD1) return { type: 'D1', offset: 1 };
+    if (u8(frame, 0) === 0xE1 && len >= 10 && u8(frame, 1) === 0x11 && u8(frame, 2) === 0 && u8(frame, 3) === 2 && u16be(frame, 4) + 1 === len) {
+      return { type: 'E1', offset: 6 };
+    }
+    return null;
+  }
+
+  function mtxnyTlvs(frame, from, to) {
+    var map = {};
+    var at = from;
+    while (at < to) {
+      var next = at + 3;
+      if (next > to) return null;
+      var key = u16be(frame, at);
+      var size = u8(frame, at + 2);
+      at = next + size;
+      if (at > to) return null;
+      map[key] = frame.slice(next, at);
+    }
+    return map;
+  }
+
+  function mtxnyReadUnsigned(b) {
+    if (!b || !b.length) return null;
+    if (b.length === 1) return u8(b, 0);
+    if (b.length === 2) return u16be(b, 0);
+    if (b.length >= 4) return u32be(b, 0);
+    return null;
+  }
+
+  function mtxnyReadSigned(b) {
+    if (!b || !b.length) return null;
+    if (b.length === 1) { var v = u8(b, 0); return v >= 128 ? v - 256 : v; }
+    if (b.length === 2) return i16be(b, 0);
+    if (b.length >= 4) return i32be(b, 0);
+    return null;
+  }
+
+  // 原版 readSignMagnitude：最高位是符号，其余位是绝对值
+  function mtxnyReadSignMagnitude(b) {
+    if (!b || !b.length) return null;
+    var raw = mtxnyReadUnsigned(b);
+    if (raw == null) return null;
+    var bits = Math.min(b.length, 4) * 8;
+    var sign = bits === 32 ? 2147483648 : Math.pow(2, bits - 1);
+    var magnitude = bits === 32 ? (raw & 2147483647) : (raw % sign);
+    return raw >= sign ? -magnitude : magnitude;
+  }
+
+  function mtxnyScaleCurrent(raw, bytes, scale) {
+    if (raw == null) return null;
+    var unit = (bytes && bytes.length >= 4) ? 0.001 : scale;
+    return raw * unit;
+  }
+
+  function mtxnyCombineCurrent(charge, discharge) {
+    if (charge == null && discharge == null) return null;
+    return (discharge == null ? 0 : discharge) - (charge == null ? 0 : charge);
+  }
+
+  function mtxnyScalePackVoltage(raw, reference) {
+    if (raw == null) return null;
+    var candidates = [raw * 0.01, raw * 0.1, raw * 0.001].filter(function (v) { return v >= 5 && v <= 1000; });
+    if (!candidates.length) return null;
+    if (!(reference >= 5)) return candidates[0];
+    var best = candidates[0];
+    for (var i = 1; i < candidates.length; i++) {
+      if (Math.abs(candidates[i] - reference) < Math.abs(best - reference)) best = candidates[i];
+    }
+    return best;
+  }
+
+  function mtxnyScaleTemperature(raw) {
+    if (raw == null) return null;
+    return (raw < -8000 || raw > 20000) ? raw : raw * 0.01;
+  }
+
+  function mtxnyTemperature(value) {
+    if (value == null) return null;
+    return (value >= -80 && value <= 200) ? round(value, 1) : null;
+  }
+
+  function mtxnyParseCells(b, count) {
+    if (!b || b.length < 2) return [];
+    var available = Math.floor(b.length / 2);
+    var limit = (count == null || count <= 0) ? Math.min(64, available) : Math.min(count, Math.min(64, available));
+    var cells = [];
+    for (var i = 0; i < limit; i++) {
+      var raw = u16be(b, i * 2);
+      var v = raw >= 1500 ? raw / 1000 : raw / 100;
+      if (v >= 0.5 && v <= 6) cells.push(round(v, 3));
+    }
+    return cells;
+  }
+
+  // 原版 scaleCurrentMagnitude：先按量纲换算再取绝对值
+  function mtxnyCurrentMagnitude(b, scale) {
+    var value = mtxnyScaleCurrent(mtxnyReadSigned(b), b, scale);
+    return value == null ? null : Math.abs(value);
+  }
+
+  function mtxnyParseHard(tlvs) {
+    var voltage = mtxnyScaleNumber(mtxnyReadSignMagnitude(tlvs[3]), 0.01);
+    var current = mtxnyCombineCurrent(mtxnyCurrentMagnitude(tlvs[4], 0.01), mtxnyCurrentMagnitude(tlvs[5], 0.01));
+    var temperature = mtxnyTemperature(mtxnyScaleTemperature(mtxnyReadSignMagnitude(tlvs[15])));
+    var capacityRaw = mtxnyReadUnsigned(tlvs[16]);
+    var capacity = mtxnyScaleCapacity(capacityRaw, (tlvs[16] && tlvs[16].length >= 4) ? 0.001 : 0.01);
+    var soc = mtxnyReadUnsigned(tlvs[18]);
+    var metrics = {};
+    if (voltage != null && voltage >= 5 && voltage <= 1000) metrics.voltageV = round(voltage, 2);
+    if (current != null && Math.abs(current) <= 3000) metrics.currentA = round(current, 2);
+    if (soc != null && soc >= 0 && soc <= 100) metrics.socPct = soc;
+    if (capacity != null && capacity >= 0 && capacity <= 100000) metrics.capacityAh = round(capacity, 2);
+    if (metrics.socPct != null && metrics.capacityAh != null) metrics.remainingAh = round(metrics.socPct * metrics.capacityAh / 100, 2);
+    if (temperature != null) hudTemps(metrics, [temperature]);
+    return metrics;
+  }
+
+  function mtxnyScaleNumber(raw, scale) {
+    return raw == null ? null : raw * scale;
+  }
+
+  function mtxnyScaleCapacity(raw, scale) {
+    return raw == null ? null : raw * scale;
+  }
+
+  function mtxnyParseSoft(tlvs) {
+    var cells = mtxnyParseCells(tlvs[4], mtxnyReadUnsigned(tlvs[3]));
+    var cellsTotal = 0;
+    for (var i = 0; i < cells.length; i++) cellsTotal += cells[i];
+    var voltage = mtxnyScalePackVoltage(mtxnyReadSigned(tlvs[10]), cellsTotal);
+    var current = mtxnyCombineCurrent(mtxnyCurrentMagnitude(tlvs[13], 0.001), mtxnyCurrentMagnitude(tlvs[15], 0.001));
+    var soc = mtxnyReadUnsigned(tlvs[38]);
+    var capacity = mtxnyScaleCapacity(mtxnyReadUnsigned(tlvs[36]), 0.001);
+    var remaining = mtxnyScaleCapacity(mtxnyReadUnsigned(tlvs[37]), 0.001);
+    var mos = mtxnyTemperature(mtxnyScaleTemperature(mtxnyReadSigned(tlvs[27])));
+    var temps = [];
+    var keys = [28, 29, 30, 31];
+    for (var k = 0; k < keys.length; k++) {
+      var t = mtxnyTemperature(mtxnyScaleTemperature(mtxnyReadSigned(tlvs[keys[k]])));
+      if (t != null) temps.push(t);
+    }
+    var alarm = mtxnyReadUnsigned(tlvs[170]);
+    var metrics = {};
+    if (voltage != null && voltage >= 5 && voltage <= 1000) metrics.voltageV = round(voltage, 2);
+    if (current != null && Math.abs(current) <= 3000) metrics.currentA = round(current, 2);
+    if (soc != null && soc >= 0 && soc <= 100) metrics.socPct = soc;
+    if (capacity != null && capacity >= 0 && capacity <= 100000) metrics.capacityAh = round(capacity, 2);
+    if (remaining != null && remaining >= 0 && remaining <= 100000) metrics.remainingAh = round(remaining, 2);
+    if (mos != null) metrics.mosC = mos;
+    if (alarm != null && alarm !== 0) metrics.protectionBits = String(alarm);
+    if (mtxnyReadUnsigned(tlvs[24]) != null) metrics.dischargeMosState = mtxnyReadUnsigned(tlvs[24]) !== 0;
+    hudCells(metrics, cells);
+    hudTemps(metrics, temps, mos);
+    return metrics;
+  }
+
+  function parseMtxny(frame) {
+    var status = mtxnyStatusFrame(frame);
+    if (!status) return {};
+    var tlvs = mtxnyTlvs(frame, status.offset, frame.length);
+    if (!tlvs) return {};
+    mtxnyState.lastAt = Date.now();
+    return status.type === 'D1' ? mtxnyParseHard(tlvs) : mtxnyParseSoft(tlvs);
+  }
+
+  // ---------------------------------------------------------------- 峰锐（FENGRUI）
+  // 请求 55 03 0000 0025（37 个寄存器，应答固定 79 字节），CRC16-Modbus 低字节在前
+  var fengruiState = { lastAt: 0 };
+
+  function fengruiReset() { fengruiState.lastAt = 0; }
+
+  // 原版 FengruiProtocol.snapshotCommand
+  function fengruiCommand() {
+    var frame = new Uint8Array(8);
+    frame[0] = 0x55;
+    frame[1] = 0x03;
+    frame[2] = 0x00;
+    frame[3] = 0x00;
+    frame[4] = 0x00;
+    frame[5] = 0x25;
+    var crc = crc16Modbus(frame, 6);
+    frame[6] = crc & 0xFF;
+    frame[7] = (crc >>> 8) & 0xFF;
+    return frame;
+  }
+
+  function buildFengruiPoll() { return [fengruiCommand()]; }
+
+  function extractFengrui(buffer) {
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= 79) {
+      if (!(u8(buffer, offset) === 0x55 && u8(buffer, offset + 1) === 0x03 && u8(buffer, offset + 2) === 74)) {
+        offset += 1;
+        continue;
+      }
+      var frame = buffer.slice(offset, offset + 79);
+      if (crc16Modbus(frame, 77) !== (((u8(frame, 77) | (u8(frame, 78) << 8))) & 0xFFFF)) {
+        offset += 1;
+        continue;
+      }
+      items.push(frame);
+      offset += 79;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function fengruiRegister(frame, index) { return u16be(frame, index * 2 + 3); }
+
+  function parseFengrui(frame) {
+    if (frame.length !== 79) return null;
+    if (!(u8(frame, 0) === 0x55 && u8(frame, 1) === 0x03 && u8(frame, 2) === 74)) return null;
+    var soc = clamp(fengruiRegister(frame, 0), 0, 100);
+    var voltage = fengruiRegister(frame, 1) / 100;
+    var temperature = fengruiRegister(frame, 2) / 100;
+    var cellCount = fengruiRegister(frame, 3);
+    var capacity = fengruiRegister(frame, 4) / 100;
+    var currentRaw = fengruiRegister(frame, 9);
+    if (currentRaw > 300000) currentRaw = i16be(frame, 21);
+    var current = currentRaw / 100;
+    fengruiState.lastAt = Date.now();
+    var metrics = {};
+    if (voltage >= 5 && voltage <= 220) metrics.voltageV = round(voltage, 2);
+    if (current >= -3000 && current <= 3000) metrics.currentA = round(current, 2);
+    metrics.socPct = Math.round(soc);
+    if (capacity >= 0 && capacity <= 5000) {
+      metrics.capacityAh = round(capacity, 2);
+      metrics.remainingAh = round(capacity * soc / 100, 2);
+    }
+    if (temperature >= -80 && temperature <= 200) metrics.batteryC = round(temperature, 1);
+    if (cellCount >= 1 && cellCount < 65) metrics.cellCount = cellCount;
+    return metrics;
+  }
+
+  // ---------------------------------------------------------------- 华集源（HUAJIYUAN）
+  // 三种固件：LJA（7D/7E … 0D，寄存器读）、LJB（7B <cmd> 00 7D，命令读）、LK8625（复用保锂安帧）
+  var huajiyuanState = { variant: 'unknown', ljaSeries: 0, ljbSeries: 0, booted: false, step: 0, lastAt: 0 };
+
+  // 当前协商到的服务 UUID（3A3B 判定要用；跟着链路走，不随固件状态重置）
+  function huajiyuanServiceUuid() {
+    var params = link.params;
+    return params ? (params.notifyService || params.service || '') : '';
+  }
+
+  // 原版 Huajiyuan3a3b 判定：服务 UUID 命中 3A3B 通道，或设备名（大写）含 LK8625 / HJY
+  var HUAJIYUAN_3A3B_SERVICES = [
+    '00010203-0405-0607-0809-0a0b0c0dffe0',
+    '0000fee7-0000-1000-8000-00805f9b34fb'
+  ];
+
+  function huajiyuanIs3a3b(name, serviceUuid) {
+    var uuid = String(serviceUuid || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+    for (var i = 0; i < HUAJIYUAN_3A3B_SERVICES.length; i++) {
+      if (uuid === HUAJIYUAN_3A3B_SERVICES[i]) return true;
+    }
+    var text = String(name || '').replace(/^\s+|\s+$/g, '').toUpperCase();
+    return text.indexOf('LK8625') >= 0 || text.indexOf('HJY') >= 0;
+  }
+
+  function huajiyuanReset() {
+    huajiyuanState.variant = 'unknown';
+    huajiyuanState.ljaSeries = 0;
+    huajiyuanState.ljbSeries = 0;
+    huajiyuanState.booted = false;
+    huajiyuanState.step = 0;
+    huajiyuanState.lastAt = 0;
+  }
+
+  function huajiyuanVariantFromName(name) {
+    if (huajiyuanIs3a3b(name, '')) return 'lk8625';
+    var text = String(name || '').toUpperCase();
+    if (text.indexOf('LJA') >= 0) return 'lja';
+    if (text.indexOf('LJB') >= 0) return 'ljb';
+    return 'unknown';
+  }
+
+  // 原版 HuajiyuanProtocol.bootstrapCommand：LJA 上电发 17 个 0xFF
+  function huajiyuanBootstrap() {
+    var frame = new Uint8Array(17);
+    for (var i = 0; i < 17; i++) frame[i] = 0xFF;
+    return frame;
+  }
+
+  // 原版 Companion.ljaRead：7D 00 08 | 01 03 <reg> <count> | crcLo crcHi | 0D
+  function huajiyuanLjaRead(reg, count) {
+    var body = new Uint8Array([0x01, 0x03, (reg >>> 8) & 0xFF, reg & 0xFF, (count >>> 8) & 0xFF, count & 0xFF]);
+    var crc = crc16Modbus(body, 6);
+    var frame = new Uint8Array(12);
+    frame[0] = 0x7D;
+    frame[1] = 0x00;
+    frame[2] = 0x08;
+    frame.set(body, 3);
+    frame[9] = crc & 0xFF;
+    frame[10] = (crc >>> 8) & 0xFF;
+    frame[11] = 0x0D;
+    return frame;
+  }
+
+  function huajiyuanLjbRead(cmd) { return new Uint8Array([0x7B, cmd & 0xFF, 0x00, 0x7D]); }
+
+  function buildHuajiyuanPoll(tick) {
+    if (huajiyuanState.variant === 'unknown') {
+      var device = findDevice(st.selectedId);
+      // 原版 3A3B 判定：服务 UUID 命中优先（整体委托保锂安），其次才看名字里的 LK8625 / HJY
+      if (huajiyuanIs3a3b('', huajiyuanServiceUuid())) {
+        huajiyuanState.variant = 'lk8625';
+      } else {
+        var guess = huajiyuanVariantFromName(device ? device.name : '');
+        if (guess !== 'unknown') huajiyuanState.variant = guess;
+      }
+    }
+    var variant = huajiyuanState.variant;
+    if (variant === 'lja') {
+      var list = [];
+      if (!huajiyuanState.booted) {
+        huajiyuanState.booted = true;
+        list.push(huajiyuanBootstrap());
+      }
+      list.push(huajiyuanLjaRead(1024, 25));
+      list.push(huajiyuanLjaRead(10240, 32));
+      list.push(huajiyuanLjaRead(10272, 11));
+      return list;
+    }
+    if (variant === 'ljb') return [huajiyuanLjbRead(1), huajiyuanLjbRead(2), huajiyuanLjbRead(3)];
+    if (variant === 'lk8625') {
+      var regs = [30, 9, 31, 32];
+      return [baolianCommand(regs[tick % regs.length])];
+    }
+    return [];
+  }
+
+  function huajiyuanLjaOk(frame) {
+    if (frame.length < 8) return false;
+    var head = u8(frame, 0);
+    if (!(head === 0x7D || head === 0x7E)) return false;
+    if (u8(frame, frame.length - 1) !== 0x0D) return false;
+    if (u16be(frame, 1) + 4 !== frame.length) return false;
+    var body = frame.slice(3, frame.length - 3);
+    return crc16Modbus(body, body.length) === u16le(frame, frame.length - 3);
+  }
+
+  // 按缓冲区里最近的帧头判定固件（7B 是 LJB，7D/7E 是 LJA）
+  function huajiyuanSniff(buffer) {
+    for (var i = 0; i < buffer.length && i < 64; i++) {
+      var b = u8(buffer, i);
+      if (b === 0x7B) return 'ljb';
+      if (b === 0x7D || b === 0x7E) return 'lja';
+    }
+    return '';
+  }
+
+  function extractHuajiyuan(buffer) {
+    if (huajiyuanState.variant === 'unknown' && huajiyuanIs3a3b('', huajiyuanServiceUuid())) {
+      huajiyuanState.variant = 'lk8625';
+    }
+    if (huajiyuanState.variant === 'lk8625' || hasBaolianHeader(buffer, 0)) {
+      huajiyuanState.variant = 'lk8625';
+      var bao = extractBaolian(buffer);
+      var list = [];
+      for (var i = 0; i < bao.items.length; i++) list.push({ kind: 'lk8625', raw: bao.items[i] });
+      return { items: list, rest: bao.rest };
+    }
+    // 固件判定以实际帧头为准，避免设备名与实际固件不一致时卡在错误的解析分支
+    var sniffed = huajiyuanSniff(buffer);
+    if (sniffed && sniffed !== huajiyuanState.variant) huajiyuanState.variant = sniffed;
+    var items = [];
+    var offset = 0;
+    if (huajiyuanState.variant === 'ljb') {
+      while (true) {
+        var startB = -1;
+        for (var j = offset; j < buffer.length; j++) {
+          if (u8(buffer, j) === 0x7B) { startB = j; break; }
+        }
+        if (startB < 0) { offset = buffer.length; break; }
+        offset = startB;
+        if (buffer.length - offset < 4) break;
+        var totalB = u8(buffer, offset + 2) + 4;
+        if (totalB < 4 || totalB >= 513) { offset += 1; continue; }
+        if (buffer.length - offset < totalB) break;
+        var frameB = buffer.slice(offset, offset + totalB);
+        if (u8(frameB, totalB - 1) !== 0x7D) { offset += 1; continue; }
+        items.push({ kind: 'ljb', raw: frameB });
+        offset += totalB;
+      }
+      return { items: items, rest: buffer.slice(offset) };
+    }
+    while (true) {
+      var startA = -1;
+      for (var k = offset; k + 1 < buffer.length; k++) {
+        var h = u8(buffer, k);
+        if (h === 0x7D || h === 0x7E) { startA = k; break; }
+      }
+      if (startA < 0) { offset = buffer.length; break; }
+      offset = startA;
+      if (buffer.length - offset < 4) break;
+      var totalA = u16be(buffer, offset + 1) + 4;
+      if (totalA < 8 || totalA >= 513) { offset += 1; continue; }
+      if (buffer.length - offset < totalA) break;
+      var frameA = buffer.slice(offset, offset + totalA);
+      if (!huajiyuanLjaOk(frameA)) { offset += 1; continue; }
+      items.push({ kind: 'lja', raw: frameA });
+      offset += totalA;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function huajiyuanParseCells(p, series) {
+    var available = Math.floor(p.length / 2);
+    var limit = Math.min(series > 0 ? series : available, 64);
+    var cells = [];
+    for (var i = 0; i < limit; i++) {
+      var v = u16be(p, i * 2) / 1000;
+      if (v >= 0.5 && v <= 6) cells.push(round(v, 3));
+    }
+    var metrics = {};
+    var count = series > 0 ? series : cells.length;
+    if (cells.length >= 2) {
+      metrics.cells = cells;
+      metrics.cellDeltaV = round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3);
+    }
+    if (count > 0) metrics.cellCount = count;
+    return metrics;
+  }
+
+  function huajiyuanParseLjaRealtime(p) {
+    var series = u16be(p, 0);
+    if (series >= 1 && series < 65) huajiyuanState.ljaSeries = series;
+    var voltage = u16be(p, 6) / 100;
+    var current = i16be(p, 8) / 100;
+    var mosTemp = i16be(p, 12) / 10;
+    var temps = [];
+    var pair = [i16be(p, 14) / 10, i16be(p, 16) / 10];
+    for (var i = 0; i < pair.length; i++) {
+      if (pair[i] >= -80 && pair[i] <= 200) temps.push(round(pair[i], 1));
+    }
+    var cellMax = u16be(p, 18) / 1000;
+    var cellMin = u16be(p, 20) / 1000;
+    var soc = u16be(p, 22) / 10;
+    var soh = u16be(p, 24) / 10;
+    var cycles = u32be(p, 26);
+    var remaining = u32be(p, 30) / 100;
+    var capacity = u32be(p, 34) / 100;
+    huajiyuanState.lastAt = Date.now();
+    var metrics = {};
+    if (voltage >= 5 && voltage <= 300) metrics.voltageV = round(voltage, 2);
+    if (Math.abs(current) <= 3000) metrics.currentA = round(current, 2);
+    if (soc >= 0 && soc <= 100) metrics.socPct = Math.round(soc);
+    if (remaining >= 0.01 && remaining <= 5000) metrics.remainingAh = round(remaining, 2);
+    if (capacity >= 0.01 && capacity <= 5000) metrics.capacityAh = round(capacity, 2);
+    if (soh >= 0 && soh <= 100) metrics.sohPct = round(soh, 1);
+    if (mosTemp >= -80 && mosTemp <= 200) metrics.mosC = round(mosTemp, 1);
+    if (cycles > 0 && cycles <= 10000000) metrics.cycles = cycles;
+    if (series >= 1 && series < 65) metrics.cellCount = series;
+    if (cellMax > 0 && cellMin > 0 && cellMax >= cellMin) metrics.cellDeltaV = round(cellMax - cellMin, 3);
+    hudTemps(metrics, temps);
+    return metrics;
+  }
+
+  function huajiyuanParseLjaTemps(p) {
+    var temps = [];
+    for (var i = 0; i + 1 < p.length && temps.length < 16; i += 2) {
+      var t = (i16be(p, i) / 10) - 273.15;
+      if (t >= -80 && t <= 200) temps.push(round(t, 1));
+    }
+    huajiyuanState.lastAt = Date.now();
+    return hudTemps({}, temps);
+  }
+
+  function huajiyuanParseLjbRealtime(p) {
+    if (p.length < 32) return {};
+    var series = u16be(p, 0);
+    if (series >= 1 && series < 65) huajiyuanState.ljbSeries = series;
+    var voltage = u16be(p, 2) / 100;
+    var current = i16be(p, 10) / 100;
+    var remaining = u16be(p, 12) / 100;
+    var capacity = u16be(p, 14) / 100;
+    var temps = [];
+    var pair = [i16be(p, 4) / 10, i16be(p, 6) / 10];
+    for (var i = 0; i < pair.length; i++) {
+      if (pair[i] >= -80 && pair[i] <= 200) temps.push(round(pair[i], 1));
+    }
+    var mosTemp = i16be(p, 8) / 10;
+    var status = u16be(p, 24);
+    var protection = u16be(p, 26);
+    var cycles = u16be(p, 20);
+    var soh = u16be(p, 30);
+    huajiyuanState.lastAt = Date.now();
+    var metrics = {};
+    if (voltage >= 5 && voltage <= 300) metrics.voltageV = round(voltage, 2);
+    if (Math.abs(current) <= 3000) metrics.currentA = round(current, 2);
+    if (capacity > 0 && remaining >= 0 && remaining <= capacity) metrics.socPct = Math.round(remaining / capacity * 100);
+    if (remaining >= 0 && remaining <= 5000) metrics.remainingAh = round(remaining, 2);
+    if (capacity >= 0.01 && capacity <= 5000) metrics.capacityAh = round(capacity, 2);
+    if (soh >= 0 && soh <= 100) metrics.sohPct = round(soh, 1);
+    if (mosTemp >= -80 && mosTemp <= 200) metrics.mosC = round(mosTemp, 1);
+    if (cycles > 0 && cycles <= 100000) metrics.cycles = cycles;
+    if (series >= 1 && series < 65) metrics.cellCount = series;
+    if (protection !== 0) metrics.protectionBits = String(protection);
+    metrics.chargeMosState = (status & 4) !== 0;
+    metrics.dischargeMosState = (status & 8) !== 0;
+    hudTemps(metrics, temps);
+    return metrics;
+  }
+
+  function huajiyuanParseLjbTemps(p) {
+    var temps = [];
+    for (var i = 0; i + 1 < p.length && temps.length < 16; i += 2) {
+      var t = (u16be(p, i) / 10) - 273.1;
+      if (t >= -80 && t <= 200) temps.push(round(t, 1));
+    }
+    huajiyuanState.lastAt = Date.now();
+    return hudTemps({}, temps);
+  }
+
+  function parseHuajiyuan(frame) {
+    if (!frame || !frame.raw) return null;
+    if (frame.kind === 'lk8625') return parseBaolian(frame.raw);
+    var raw = frame.raw;
+    if (frame.kind === 'ljb') {
+      var data = raw.slice(3, raw.length - 1);
+      var kind = u8(raw, 1);
+      if (kind === 1) return huajiyuanParseLjbRealtime(data);
+      if (kind === 2) {
+        var metrics = huajiyuanParseCells(data, huajiyuanState.ljbSeries);
+        if (huajiyuanState.ljbSeries === 0 && metrics.cellCount) huajiyuanState.ljbSeries = metrics.cellCount;
+        return metrics;
+      }
+      if (kind === 3) return huajiyuanParseLjbTemps(data);
+      return {};
+    }
+    if (!huajiyuanLjaOk(raw)) return null;
+    if (u8(raw, 4) !== 3) return {};
+    var payload = raw.slice(5, raw.length - 3);
+    if (!payload.length || u8(payload, 0) !== payload.length - 1) return {};
+    var body = payload.slice(1);
+    if (body.length === 22) return huajiyuanParseLjaTemps(body);
+    if (body.length === 50) return huajiyuanParseLjaRealtime(body);
+    if (body.length === 64) {
+      var cells = huajiyuanParseCells(body, huajiyuanState.ljaSeries);
+      if (huajiyuanState.ljaSeries === 0 && cells.cellCount) huajiyuanState.ljaSeries = cells.cellCount;
+      return cells;
+    }
+    return {};
+  }
+
+  // ---------------------------------------------------------------- 天能（TIANNENG）
+  // <addr> 03 / 0x95 002F = 实时段（48 个寄存器），0x39 0004 = 容量段；先 01/ FE 两个地址试探
+  var tiannengState = { address: -1, capacity: 0, lastAt: 0 };
+
+  function tiannengReset() {
+    tiannengState.address = -1;
+    tiannengState.capacity = 0;
+    tiannengState.lastAt = 0;
+  }
+
+  // 原版 Companion.readCommand：CRC 低字节在前
+  function tiannengReadCommand(addr, reg, count) {
+    var frame = new Uint8Array(8);
+    frame[0] = addr & 0xFF;
+    frame[1] = 0x03;
+    frame[2] = (reg >>> 8) & 0xFF;
+    frame[3] = reg & 0xFF;
+    frame[4] = (count >>> 8) & 0xFF;
+    frame[5] = count & 0xFF;
+    var crc = crc16Modbus(frame, 6);
+    frame[6] = crc & 0xFF;
+    frame[7] = (crc >>> 8) & 0xFF;
+    return frame;
+  }
+
+  function buildTiannengPoll() {
+    if (!(tiannengState.address >= 1 && tiannengState.address <= 254)) {
+      return [tiannengReadCommand(1, 149, 48), tiannengReadCommand(254, 149, 48)];
+    }
+    return [tiannengReadCommand(tiannengState.address, 149, 48), tiannengReadCommand(tiannengState.address, 57, 4)];
+  }
+
+  // 原版 Companion.isValid
+  function tiannengValid(frame) {
+    if (frame.length < 13) return false;
+    if (!(u8(frame, 0) >= 1 && u8(frame, 0) <= 254)) return false;
+    if (u8(frame, 1) !== 3) return false;
+    if (frame.length !== u8(frame, 10) + 13) return false;
+    return crc16Modbus(frame, frame.length - 2) === u16le(frame, frame.length - 2);
+  }
+
+  function extractTianneng(buffer) {
+    var items = [];
+    var rest = buffer;
+    while (rest.length >= 13) {
+      var start = -1;
+      for (var i = 0; i + 1 < rest.length; i++) {
+        var addr = u8(rest, i);
+        if (addr >= 1 && addr <= 254 && u8(rest, i + 1) === 3) { start = i; break; }
+      }
+      if (start < 0) { rest = rest.slice(Math.max(0, rest.length - 1)); break; }
+      if (start > 0) rest = rest.slice(start);
+      if (rest.length < 13) break;
+      var total = u8(rest, 10) + 13;
+      if (total < 13 || total >= 321) { rest = rest.slice(1); continue; }
+      if (rest.length < total) break;
+      var frame = rest.slice(0, total);
+      if (!tiannengValid(frame)) { rest = rest.slice(1); continue; }
+      items.push(frame);
+      rest = rest.slice(total);
+    }
+    return { items: items, rest: rest };
+  }
+
+  // 原版 Companion.statusBit：位序从高到低
+  function tiannengStatusBit(word, index) {
+    var shift = 15 - index;
+    if (shift < 0 || shift >= 16) return false;
+    return (word & (1 << shift)) !== 0;
+  }
+
+  function tiannengParseCapacity(p) {
+    if (p.length < 8) return {};
+    var remaining = u16be(p, 0) / 100;
+    var capacity = u16be(p, 2) / 100;
+    var cycles = u16be(p, 6);
+    tiannengState.lastAt = Date.now();
+    var metrics = {};
+    if (remaining >= 0 && remaining <= 5000) metrics.remainingAh = round(remaining, 2);
+    if (capacity >= 0.01 && capacity <= 5000) {
+      metrics.capacityAh = round(capacity, 2);
+      tiannengState.capacity = capacity;
+    }
+    if (cycles > 0 && cycles <= 100000) metrics.cycles = cycles;
+    return metrics;
+  }
+
+  function tiannengParseRealtime(p) {
+    if (p.length < 96) return {};
+    var status = u16be(p, 0);
+    var current = i16be(p, 2) / 100;
+    if (tiannengStatusBit(status, 12)) current = Math.abs(current);
+    else if (tiannengStatusBit(status, 14)) current = -Math.abs(current);
+    var cellCount = Math.min(u16be(p, 16), 24);
+    var tempCount = Math.min(u16be(p, 18), 8);
+    // 单体电压被拆成 20..60 与 88..96 两段，先拼起来再按 2 字节取值
+    var combined = concatBytes(p.slice(20, 60), p.slice(88, 96));
+    var cells = [];
+    for (var i = 0; i < cellCount; i++) {
+      if (i * 2 + 1 >= combined.length) break;
+      var v = u16be(combined, i * 2) / 1000;
+      if (v >= 0.5 && v <= 6) cells.push(round(v, 3));
+    }
+    var temps = [];
+    for (var j = 0; j < tempCount; j++) {
+      var at = j * 2 + 60;
+      if (at + 1 >= 76) break;
+      var t = (i16be(p, at) - 2731) / 10;
+      if (t >= -80 && t <= 200) temps.push(round(t, 1));
+    }
+    var voltage = u16be(p, 14) / 100;
+    var soc = u16be(p, 4);
+    var soh = u16be(p, 6);
+    var alarm = u16be(p, 12);
+    tiannengState.lastAt = Date.now();
+    var metrics = {};
+    if (voltage >= 5 && voltage <= 300) metrics.voltageV = round(voltage, 2);
+    if (Math.abs(current) <= 3000) metrics.currentA = round(current, 2);
+    if (soc >= 0 && soc <= 100) metrics.socPct = soc;
+    if (soh >= 0 && soh <= 100) metrics.sohPct = soh;
+    hudCells(metrics, cells);
+    if (cellCount > 0) metrics.cellCount = cellCount;
+    hudTemps(metrics, temps);
+    metrics.chargeMosState = tiannengStatusBit(status, 15);
+    metrics.dischargeMosState = tiannengStatusBit(status, 13);
+    metrics.equilibriumState = tiannengStatusBit(status, 10);
+    // 原版把三组告警字翻成标签列表，这里折算成保护位字串交给界面
+    var alarmWord = alarm !== 0 ? alarm : u16be(p, 8);
+    if (alarmWord !== 0) metrics.protectionBits = String(alarmWord);
+    if (tiannengState.capacity > 0 && soc >= 0 && soc <= 100) {
+      metrics.remainingAh = round(tiannengState.capacity * soc / 100, 2);
+    }
+    return metrics;
+  }
+
+  function parseTianneng(frame) {
+    if (!tiannengValid(frame)) return null;
+    tiannengState.address = u8(frame, 0);
+    var count = u8(frame, 10);
+    var payload = frame.slice(11, 11 + count);
+    var reg = u16be(frame, 2);
+    var size = u16be(frame, 4);
+    if (reg === 149 && size === 48) return tiannengParseRealtime(payload);
+    if (reg === 57 && size === 4) return tiannengParseCapacity(payload);
+    return {};
+  }
+
+  // ---------------------------------------------------------------- 陆行（LUXING EM02 电量计）
+  // 请求：01 03 <起址Hi> <起址Lo> 00 <数量> <crcLo> <crcHi>；应答：01 03 <len> 载荷 …，CRC16 多项式 0xA001
+  var LUX_START = [4092, 4200, 4152];
+  var LUX_BYTES = [108, 90, 96];
+  var LUX_BRANDS = ['', '彦阳', '蚂蚁', '嘉佰达', '极空', '超力源', '达锂', '小哈个人', '陆行电量计', '蓝宝', '蓝宝（带天线）', '黑蛇精灵', '明唐', '小哈换电', '电岭', '锋锐', '比亚迪', '亿纬', '超威', '天能', '闪充', '佰铭城', '黄金锂电', '华集源', '弗铭', '星恒', '新途', '', '优旦', '中船海为', '克林', '乐充', '澄芯', '新能安', '美顺'];
+  var luxState = {
+    pending: -1, sentAt: 0, allowAux: false,
+    nextRelay: 0, nextCycles: 0,
+    cycles: null, cyclesUntil: 0,
+    brand: '', name: '', reverse: false
+  };
+
+  function luxingReset() {
+    luxState.pending = -1;
+    luxState.sentAt = 0;
+    luxState.allowAux = false;
+    luxState.nextRelay = 0;
+    luxState.nextCycles = 0;
+    luxState.cycles = null;
+    luxState.cyclesUntil = 0;
+    luxState.brand = '';
+    luxState.name = '';
+  }
+
+  function luxingCrc(bytes, length) {
+    var crc = 0xFFFF;
+    for (var i = 0; i < length; i++) {
+      crc ^= bytes[i] & 0xFF;
+      for (var b = 0; b < 8; b++) {
+        crc = ((crc & 1) === 0 ? 0 : 0xA001) ^ (crc >>> 1);
+      }
+    }
+    return crc & 0xFFFF;
+  }
+
+  function luxingRequest(index) {
+    var start = LUX_START[index];
+    var count = LUX_BYTES[index] / 2;
+    var frame = new Uint8Array(8);
+    frame[0] = 0x01; frame[1] = 0x03;
+    frame[2] = (start >>> 8) & 0xFF; frame[3] = start & 0xFF;
+    frame[4] = 0; frame[5] = count & 0xFF;
+    var crc = luxingCrc(frame, 6);
+    frame[6] = crc & 0xFF; frame[7] = (crc >>> 8) & 0xFF;
+    return frame;
+  }
+
+  function buildLuxingPoll() {
+    var now = Date.now();
+    if (luxState.pending >= 0) {
+      if (now - luxState.sentAt < 1500) return [];
+      luxState.pending = -1;
+      luxState.allowAux = false;
+      if (now >= luxState.nextRelay) luxState.nextRelay = now + 2000;
+    }
+    var index = 0;
+    if (luxState.allowAux) {
+      luxState.allowAux = false;
+      if (now >= luxState.nextRelay) index = 1;
+      else if (now >= luxState.nextCycles) index = 2;
+    }
+    luxState.pending = index;
+    luxState.sentAt = now;
+    return [luxingRequest(index)];
+  }
+
+  function extractLuxing(buffer) {
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= 2) {
+      if (buffer[offset] !== 0x01) { offset += 1; continue; }
+      var total;
+      if (u8(buffer, offset + 1) === 131) {
+        total = 5;
+      } else if (u8(buffer, offset + 1) === 3) {
+        if (buffer.length - offset < 3) break;
+        var declared = u8(buffer, offset + 2);
+        if (declared !== LUX_BYTES[0] && declared !== LUX_BYTES[1] && declared !== LUX_BYTES[2]) {
+          offset += 1;
+          continue;
+        }
+        total = declared + 5;
+      } else {
+        offset += 1;
+        continue;
+      }
+      if (buffer.length - offset < total) break;
+      var raw = buffer.slice(offset, offset + total);
+      if (u8(raw, 1) === 131 || luxingCrc(raw, total - 2) === u16le(raw, total - 2)) {
+        items.push({ kind: u8(raw, 2), bytes: raw });
+        offset += total;
+      } else {
+        offset += 1;
+      }
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function luxingTemp(value) {
+    return value > 0 ? value - 40 : null;
+  }
+
+  function parseLuxing(frame) {
+    if (!frame || !frame.bytes) return null;
+    var b = frame.bytes;
+    if (u8(b, 1) === 131) return {};
+    luxState.pending = -1;
+    if (frame.kind === 90) {
+      var brandIndex = u8(b, 53);
+      luxState.brand = brandIndex < LUX_BRANDS.length && brandIndex !== 8 ? LUX_BRANDS[brandIndex] : '';
+      var name = '';
+      for (var i = 54; i < 87 && i < b.length; i++) {
+        var c = u8(b, i);
+        if (c < 32 || c > 126) break;
+        name += String.fromCharCode(c);
+      }
+      luxState.name = name.replace(/^\s+|\s+$/g, '');
+      luxState.nextRelay = Date.now() + 8000;
+      return {};
+    }
+    if (frame.kind === 96) {
+      var rawCycles = u16le(b, 3);
+      luxState.cycles = rawCycles === 65535 ? null : rawCycles;
+      luxState.nextCycles = Date.now() + 30000;
+      luxState.cyclesUntil = Date.now() + 90000;
+      return luxState.cycles === null ? {} : { cycles: luxState.cycles };
+    }
+    if (frame.kind !== 108) return {};
+
+    var cellCount = u8(b, 3);
+    var tempCount = u8(b, 10);
+    var soc = u8(b, 109);
+    var voltageMv = i32le(b, 25);
+    var currentRaw = i32le(b, 29);
+    if (cellCount > 30 || tempCount > 16 || u8(b, 5) > 8 || u8(b, 7) > 8 || soc > 100) return null;
+    if (voltageMv < 5000 || voltageMv > 650000 || Math.abs(currentRaw) > 1000000) return null;
+
+    var cells = [];
+    for (var k = 0; k < cellCount; k++) {
+      var mv = u16le(b, 33 + k * 2);
+      if (mv > 500 && mv < 5500) cells.push(round(mv / 1000, 3));
+    }
+    var temps = [];
+    var valid = [];
+    var limit = Math.min(tempCount, 8);
+    for (var t = 0; t < limit; t++) {
+      var tv = luxingTemp(u8(b, 11 + t));
+      temps.push(tv);
+      valid.push(tv !== null);
+    }
+    var batteryC = null;
+    for (var m = 0; m < temps.length; m++) {
+      if (temps[m] === null) continue;
+      if (batteryC === null || temps[m] > batteryC) batteryC = temps[m];
+    }
+    var mosC = u8(b, 5) === 0 ? null : luxingTemp(u8(b, 6));
+    if (batteryC === null && mosC !== null) batteryC = mosC;
+    var rawCapacity = u16le(b, 105);
+    if (rawCapacity === 65535 || rawCapacity === 0) rawCapacity = u16le(b, 107);
+    var capacityAh = rawCapacity > 0 && rawCapacity <= 20000 ? rawCapacity / 10 : 0;
+    var metrics = {
+      voltageV: round(voltageMv / 1000, 2),
+      currentA: round((luxState.reverse ? currentRaw : -currentRaw) / 100, 2),
+      socPct: soc,
+      capacityAh: capacityAh > 0 ? round(capacityAh, 2) : null,
+      remainingAh: capacityAh > 0 ? round(soc * capacityAh / 100, 2) : null,
+      cells: cells,
+      cellCount: cells.length,
+      cellDeltaV: cells.length > 1 ? round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3) : 0,
+      temperaturesC: temps,
+      temperatureValid: valid,
+      batteryC: batteryC,
+      mosC: mosC
+    };
+    if (luxState.cycles !== null && Date.now() < luxState.cyclesUntil) metrics.cycles = luxState.cycles;
+    return metrics;
+  }
+
+  // ---------------------------------------------------------------- 通用 BMS（TYBMS）
+  // 原版 TyBmsAdapter 有 7 个通道档位：orig/xd（0x8900 服务，靠读 8902~8907 特征取数）、
+  // gx（黄金锂电 B5A3，写订阅后被动收）、gx-jbd（黄金锂电 JBD，DD 帧 read(3) → read(4)）、
+  // fm（星光 FFE0 的 NW 帧）、add（FFB0/FFE0/FFF0 轮询 4 帧）、auto（构造里 mode 默认 "add"，等价于 add）。
+  // WebView 桥只有 write + notify、没有 GATT 特征读，所以这里移植 add、gx、gx-jbd、fm 四档：
+  // 上电先按 add 轮询，同时每 5 拍补发一帧 gx 订阅，收到哪一档的报文就锁定该档；
+  // gx 档收到首字节 0xDD 的帧即转 gx-jbd 子档（原版 gxJbdCollector）。
+  // orig/xd 需要特征读，桥内不可达；fm 的 parseFm 在 1.0.8 里依旧反编译失败（jadx 只剩壳），
+  // 这里只按 NW 定长帧切分并整帧丢弃，不发指标。
+  var TYB_ADD_FRAMES = [
+    // 0x0000 起 29 个寄存器：主状态，应答字节数 0x3A（58）
+    [0x01, 0x03, 0x00, 0x00, 0x00, 0x1D, 0x85, 0xC3],
+    // 0x03E8 起 12 个寄存器：附加信息，原版 parseAdd 不解析
+    [0x01, 0x03, 0x03, 0xE8, 0x00, 0x0C, 0xC5, 0xBF],
+    // 读 52 个线圈：告警位，应答字节数 0x07
+    [0x01, 0x01, 0x00, 0x00, 0x00, 0x34, 0x3D, 0xDD],
+    // 后加模块探测帧（非 Modbus，原版原样轮播）
+    [0xEF, 0x01, 0x83, 0x04, 0x00, 0x02, 0x00, 0x3B, 0xFF, 0x3B, 0x16]
+  ];
+  // 原版 addNextAt = now + PerformanceMode.pollMs(1000, 400)
+  var TYB_ADD_INTERVAL = 1000;
+  // 原版 GX_SUBSCRIBE = 06 10 0B 00 03 31 10 53 CC 17，净载荷为 31 10 53
+  var TYB_GX_PAYLOAD = [0x31, 0x10, 0x53];
+  var TYB_GX_INTERVAL = 4000;
+  // 自动识别阶段每 5 拍（3s）补发一次 gx 订阅，命中后即锁定 gx 档
+  var TYB_GX_PROBE_EVERY = 5;
+  var TYB_CELL_MAX = 36; // 原版 gxCellMv[36]
+  // 原版 FM_FRAME = 4E 57 00 13 00 00 00 00 06 03 00 00 00 00 00 00 68 00 00 01 29
+  var TYB_FM_FRAME = [0x4E, 0x57, 0x00, 0x13, 0x00, 0x00, 0x00, 0x00, 0x06, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x68, 0x00, 0x00, 0x01, 0x29];
+  // 原版 fmNextAt = now + PerformanceMode.pollMs(2500, 400)
+  var TYB_FM_INTERVAL = 2500;
+  // 原版没有「add 无应答自动试 fm」；桥里没有子档选择，add 档 20 秒收不到任何报文才补发 fm 探测帧
+  var TYB_FM_AFTER_MS = 20000;
+  // 原版 gx-jbd：一条请求 5 秒无应答即 gxJbdInvalidate
+  var TYB_GX_JBD_TIMEOUT = 5000;
+
+  var tybState = {
+    mode: 'auto', // auto | add | gx | gx-jbd | fm
+    startedAt: 0,
+    lastRxAt: 0,
+    addIndex: 0,
+    addNextAt: 0,
+    gxNextSubAt: 0,
+    gxLastRxAt: 0,
+    fmNextAt: 0,
+    gxJbdRequest: 3,
+    gxJbdAwaiting: 0,
+    gxJbdRequestedAt: 0,
+    gxJbdNextAt: 0,
+    gxJbdBasic: null,
+    alarms: 0,
+    gxCells: [],
+    gxGotRealtime: false,
+    gxSoc: 0,
+    gxRemain: 0,
+    gxCapacity: 0,
+    gxCycles: 0,
+    gxChargeMos: null,
+    gxDischargeMos: null
+  };
+
+  function tybEmptyCells() {
+    var cells = [];
+    for (var i = 0; i < TYB_CELL_MAX; i++) cells.push(null);
+    return cells;
+  }
+
+  function tybmsReset() {
+    tybState.mode = 'auto';
+    tybState.startedAt = 0;
+    tybState.lastRxAt = 0;
+    tybState.addIndex = 0;
+    tybState.addNextAt = 0;
+    tybState.gxNextSubAt = 0;
+    tybState.gxLastRxAt = 0;
+    tybState.fmNextAt = 0;
+    tybState.gxJbdRequest = 3;
+    tybState.gxJbdAwaiting = 0;
+    tybState.gxJbdRequestedAt = 0;
+    tybState.gxJbdNextAt = 0;
+    tybState.gxJbdBasic = null;
+    tybState.alarms = 0;
+    tybState.gxCells = tybEmptyCells();
+    tybState.gxGotRealtime = false;
+    tybState.gxSoc = 0;
+    tybState.gxRemain = 0;
+    tybState.gxCapacity = 0;
+    tybState.gxCycles = 0;
+    tybState.gxChargeMos = null;
+    tybState.gxDischargeMos = null;
+  }
+  tybState.gxCells = tybEmptyCells();
+
+  function tybBytes(list) {
+    var out = new Uint8Array(list.length);
+    for (var i = 0; i < list.length; i++) out[i] = list[i] & 0xFF;
+    return out;
+  }
+
+  // 原版 gxBuildFrame：06 + 10 0B 00 03 + 载荷 + CRC16-Modbus（高字节在前）
+  function tybGxRequest() {
+    var body = new Uint8Array(4 + TYB_GX_PAYLOAD.length);
+    body[0] = 0x10; body[1] = 0x0B; body[2] = 0x00; body[3] = 0x03;
+    body.set(tybBytes(TYB_GX_PAYLOAD), 4);
+    var crc = crc16Modbus(body, body.length);
+    var frame = new Uint8Array(body.length + 3);
+    frame[0] = 0x06;
+    frame.set(body, 1);
+    frame[body.length + 1] = (crc >>> 8) & 0xFF;
+    frame[body.length + 2] = crc & 0xFF;
+    return frame;
+  }
+
+  // 原版 gx-jbd 档取数：先 read(3) 拿基本状态，再 read(4) 拿单体，5 秒无应答即失效重来
+  function tybGxJbdInvalidate(now) {
+    tybState.gxJbdAwaiting = 0;
+    tybState.gxJbdBasic = null;
+    tybState.gxJbdRequest = 3;
+    tybState.gxJbdNextAt = now + 1000;
+  }
+
+  function tybGxJbdPoll(now) {
+    if (tybState.gxJbdAwaiting) {
+      if (now - tybState.gxJbdRequestedAt < TYB_GX_JBD_TIMEOUT) return [];
+      tybGxJbdInvalidate(now);
+    }
+    if (now < tybState.gxJbdNextAt) return [];
+    tybState.gxJbdAwaiting = tybState.gxJbdRequest;
+    tybState.gxJbdRequestedAt = now;
+    return [jbdRead(tybState.gxJbdRequest)];
+  }
+
+  function buildTybmsPoll(tick) {
+    var now = Date.now();
+    if (!tybState.startedAt) tybState.startedAt = now;
+    if (tybState.mode === 'gx-jbd') return tybGxJbdPoll(now);
+    if (tybState.mode === 'fm') {
+      if (now < tybState.fmNextAt) return [];
+      tybState.fmNextAt = now + TYB_FM_INTERVAL;
+      return [tybBytes(TYB_FM_FRAME)];
+    }
+    if (tybState.mode === 'gx') {
+      // 原版：4s 内有来包就不打扰，空闲才补发订阅
+      if (tybState.gxLastRxAt > 0 && now - tybState.gxLastRxAt < TYB_GX_INTERVAL) return [];
+      if (now < tybState.gxNextSubAt) return [];
+      tybState.gxNextSubAt = now + TYB_GX_INTERVAL;
+      return [tybGxRequest()];
+    }
+    var frames = [];
+    if (now >= tybState.addNextAt) {
+      frames.push(tybBytes(TYB_ADD_FRAMES[tybState.addIndex]));
+      tybState.addIndex = (tybState.addIndex + 1) % TYB_ADD_FRAMES.length;
+      tybState.addNextAt = now + TYB_ADD_INTERVAL;
+    }
+    if (tybState.mode === 'auto' && tick % TYB_GX_PROBE_EVERY === 0 && now >= tybState.gxNextSubAt) {
+      tybState.gxNextSubAt = now + TYB_GX_INTERVAL;
+      frames.push(tybGxRequest());
+    }
+    // add/gx 长时间收不到任何报文时补发一次星光 FM 定长帧，收到 NW 帧后锁定 fm 档
+    if (tybState.mode === 'auto' && !tybState.lastRxAt &&
+        now - tybState.startedAt >= TYB_FM_AFTER_MS && now >= tybState.fmNextAt) {
+      tybState.fmNextAt = now + TYB_FM_INTERVAL;
+      frames.push(tybBytes(TYB_FM_FRAME));
+    }
+    return frames;
+  }
+
+  function extractTybms(buffer) {
+    // gx 档收到首字节 0xDD 的帧：原版转黄金锂电 JBD 读取（read(3) → read(4)）
+    if (tybState.mode !== 'add' && tybState.mode !== 'fm' && buffer.length && u8(buffer, 0) === 0xDD) {
+      if (tybState.mode !== 'gx-jbd') {
+        tybState.mode = 'gx-jbd';
+        tybState.gxJbdAwaiting = 0;
+        tybState.gxJbdRequest = 3;
+        tybState.gxJbdBasic = null;
+        tybState.gxJbdNextAt = Date.now();
+      }
+      var jbdOut = extractJbd(buffer);
+      var jbdItems = [];
+      for (var j = 0; j < jbdOut.items.length; j++) jbdItems.push({ kind: 'gx-jbd', frame: jbdOut.items[j] });
+      return { items: jbdItems, rest: jbdOut.rest };
+    }
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= 2) {
+      var head = u8(buffer, offset);
+      // add 档应答：01 03 / 01 01，长度 = 3 + 字节数 + 2 字节 CRC（低字节在前）
+      if (head === 0x01 && (u8(buffer, offset + 1) === 0x03 || u8(buffer, offset + 1) === 0x01)) {
+        if (buffer.length - offset < 3) break;
+        var declared = u8(buffer, offset + 2);
+        var total = declared + 5;
+        if (declared < 1 || total > 300) { offset += 1; continue; }
+        if (buffer.length - offset < total) break;
+        var raw = buffer.slice(offset, offset + total);
+        if (crc16Modbus(raw, total - 2) === u16le(raw, total - 2)) {
+          items.push({ kind: 'add', bytes: raw, reg: u8(raw, 1), size: declared });
+          offset += total;
+        } else {
+          offset += 1;
+        }
+        continue;
+      }
+      // gx 档：原版 onBytes 直接把整包当一帧（不做重组），这里同样整包取用
+      if (head === 0x06 && buffer.length - offset >= 5) {
+        var cmd = u8(buffer, offset + 4);
+        if (cmd < 1 || cmd > 3) { offset += 1; continue; }
+        var need = cmd === 3 ? 8 : 26;
+        if (buffer.length - offset < need) break;
+        items.push({ kind: 'gx', bytes: buffer.slice(offset), cmd: cmd });
+        offset = buffer.length;
+        continue;
+      }
+      // fm 档应答：4E 57 <长度高> <长度低> … 尾字节固定，长度含 2 字节头（原版 appendFm 的 NW 定长帧）
+      if (head === 0x4E && u8(buffer, offset + 1) === 0x57) {
+        if (buffer.length - offset < 4) break;
+        var fmTotal = u16be(buffer, offset + 2) + 2;
+        if (fmTotal < 20 || fmTotal > 512) { offset += 1; continue; }
+        if (buffer.length - offset < fmTotal) break;
+        items.push({ kind: 'fm', bytes: buffer.slice(offset, offset + fmTotal) });
+        offset += fmTotal;
+        continue;
+      }
+      offset += 1;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  function parseTybms(frame) {
+    if (!frame) return null;
+    if (frame.kind === 'gx-jbd') return tybmsParseGxJbd(frame.frame);
+    if (!frame.bytes) return null;
+    tybState.lastRxAt = Date.now();
+    if (frame.kind === 'gx') return tybmsParseGx(frame.bytes);
+    if (frame.kind === 'fm') {
+      // 原版 fm 档：parseFm 在 1.0.8 仍无法反编译，只切帧不出数
+      tybState.mode = 'fm';
+      return {};
+    }
+    if (frame.kind !== 'add') return null;
+    tybState.mode = 'add';
+    if (frame.size === 58) return tybmsParseAddStatus(frame.bytes);
+    if (frame.size === 7) return tybmsParseAddAlarms(frame.bytes);
+    return {}; // 12 寄存器附加帧等：原版 parseAdd 也不解析
+  }
+
+  // 黄金锂电 JBD 子档：reg 3 基本状态（顺带取循环次数）→ reg 4 单体电压后出快照
+  // 原版 buildGxJbdSnapshot 反编译失败，这里复用本文件的 JBD 校验/组装
+  function tybmsParseGxJbd(frame) {
+    var now = Date.now();
+    tybState.lastRxAt = now;
+    if (!frame || frame.status !== 0) {
+      tybGxJbdInvalidate(now);
+      return null;
+    }
+    if (tybState.gxJbdAwaiting && frame.reg !== tybState.gxJbdAwaiting) return null;
+    if (tybState.gxJbdAwaiting && now - tybState.gxJbdRequestedAt >= TYB_GX_JBD_TIMEOUT) {
+      tybGxJbdInvalidate(now);
+      return null;
+    }
+    tybState.gxJbdAwaiting = 0;
+    if (frame.reg === 3) {
+      var basic = jbdBasic(frame.payload);
+      if (!basic) {
+        tybGxJbdInvalidate(now);
+        return null;
+      }
+      tybState.gxJbdBasic = basic;
+      tybState.gxCycles = basic.cycles > 0 && basic.cycles <= 100000 ? basic.cycles : 0;
+      tybState.gxJbdRequest = 4;
+      tybState.gxJbdNextAt = now;
+      return {
+        capacityAh: basic.capacity > 0 ? round(basic.capacity, 2) : null,
+        cycles: tybState.gxCycles > 0 ? tybState.gxCycles : null
+      };
+    }
+    if (frame.reg === 4) {
+      var payload = frame.payload;
+      var cells = [];
+      if (payload.length >= 2 && payload.length <= 128 && payload.length % 2 === 0) {
+        for (var i = 0; i < payload.length; i += 2) cells.push(u16be(payload, i) / 1000);
+      }
+      var metrics = jbdMetrics(tybState.gxJbdBasic, cells);
+      tybState.gxJbdBasic = null;
+      tybState.gxJbdRequest = 3;
+      tybState.gxJbdNextAt = now + 1000;
+      return metrics;
+    }
+    return null;
+  }
+
+  // 原版 tempValue：>100 表示负温（100 - 值）
+  function tybTempValue(value) { return value > 100 ? 100 - value : value; }
+
+  function tybTempValid(value) { return value >= -50 && value <= 150; }
+
+  function tybMaxTemp(first, second) {
+    var best = null;
+    var list = [first, second];
+    for (var i = 0; i < list.length; i++) {
+      if (!tybTempValid(list[i])) continue;
+      if (best === null || list[i] > best) best = list[i];
+    }
+    return best;
+  }
+
+  // add 档主状态帧：01 03 3A + 29 个寄存器（大端），单体电压从偏移 21 起
+  function tybmsParseAddStatus(b) {
+    if (b.length < 21) return null;
+    var cellCount = u16be(b, 5);
+    if (!(cellCount > 0 && cellCount <= 32)) return null;
+    var soc = clamp(u16be(b, 7), 0, 100);
+    var voltage = u16be(b, 3) / 100;
+    var remain = u16be(b, 9) / 100;
+    var soh = u16be(b, 11);
+    var current = i16be(b, 13) / 100;
+    var temps = [tybTempValue(u16be(b, 15)), tybTempValue(u16be(b, 17)), tybTempValue(u16be(b, 19))];
+    var cells = [];
+    for (var i = 0; i < cellCount; i++) {
+      var at = 21 + i * 2;
+      if (at + 2 > b.length) break;
+      var mv = u16be(b, at);
+      if (mv > 0 && mv < 5000) cells.push(round(mv / 1000, 3));
+    }
+    if (!cells.length) return null;
+    var capacity = soc > 0 ? (100 * remain) / soc : 0;
+    if (!(capacity >= 0 && capacity <= 2000)) capacity = 0;
+    var metrics = {
+      voltageV: round(voltage, 2),
+      currentA: round(current, 2),
+      socPct: soc,
+      remainingAh: round(remain, 2),
+      capacityAh: round(capacity, 2),
+      cells: cells,
+      cellCount: cells.length,
+      cellDeltaV: round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3),
+      temperaturesC: temps,
+      temperatureValid: [tybTempValid(temps[0]), tybTempValid(temps[1]), tybTempValid(temps[2])],
+      batteryC: tybMaxTemp(temps[0], temps[1]),
+      mosC: temps[2],
+      protectionBits: String(tybState.alarms)
+    };
+    if (soh > 0 && soh <= 100) metrics.sohPct = soh;
+    return metrics;
+  }
+
+  // add 档告警帧：01 01 07 + 7 个线圈字节（原版 parseAdd 的 0x07 分支），只更新告警位
+  function tybmsParseAddAlarms(b) {
+    if (b.length < 10) return null;
+    var low = u8(b, 3);
+    var high = u8(b, 4);
+    var bits = 0;
+    if (low & 0x04) bits |= 1;
+    if (low & 0x08) bits |= 2;
+    if (low & 0x10) bits |= 4;
+    if (low & 0x20) bits |= 8;
+    if (low & 0x40) bits |= 16;
+    if (low & 0x80) bits |= 32;
+    if (high & 0x01) bits |= 64;
+    if (high & 0x02) bits |= 128;
+    if (high & 0x04) bits |= 256;
+    if ((high & 0xF0) || u8(b, 5) || u8(b, 6)) bits |= 512;
+    if (u8(b, 7) || u8(b, 8) || u8(b, 9)) bits |= 1024;
+    tybState.alarms = bits;
+    return {}; // 等主状态帧再出数
+  }
+
+  function tybGxCells() {
+    var cells = [];
+    for (var i = 0; i < tybState.gxCells.length; i++) {
+      if (tybState.gxCells[i] == null) continue;
+      cells.push(round(tybState.gxCells[i], 3));
+    }
+    return cells;
+  }
+
+  // gx 档（黄金锂电 B5A3）：应答第 4 字节是命令，1=单体分页 / 2=实时 / 3=固件版本
+  function tybmsParseGx(b) {
+    if (b.length < 5) return null;
+    var cmd = u8(b, 4);
+    tybState.gxLastRxAt = Date.now();
+    tybState.mode = 'gx';
+    if (cmd === 3) return {}; // 固件版本，原版只留字符串
+    if (cmd === 2) {
+      if (b.length < 26) return null;
+      var voltage = u16be(b, 22) / 10;
+      var rawSoc = u8(b, 21) / 2;
+      if (!(voltage > 0 && voltage <= 500) || rawSoc < 0 || rawSoc > 100.5) return null;
+      var soc = clamp(Math.round(rawSoc), 0, 100);
+      var current = u16be(b, 24) / 100 - 300;
+      if (Math.abs(current) < 1e-9) current = 0;
+      var remain = u16be(b, 8) / 100;
+      var batteryC = u8(b, 19) - 40;
+      var mosC = u8(b, 18) - 40;
+      var capacity = tybState.gxCapacity;
+      if (soc > 0 && remain > 0) {
+        var calc = (100 * remain) / soc;
+        if (calc > 0 && calc <= 2000) capacity = calc;
+      } else if (st.ratedAh > 0) {
+        capacity = st.ratedAh; // 原版：算不出时退回额定容量
+      }
+      tybState.gxGotRealtime = true;
+      tybState.gxSoc = soc;
+      tybState.gxRemain = remain;
+      tybState.gxCapacity = capacity;
+      var cycles = u16be(b, 12);
+      if (cycles > 0 && cycles <= 100000) tybState.gxCycles = cycles;
+      var realtime = {
+        voltageV: round(voltage, 2),
+        currentA: round(current, 2),
+        socPct: soc,
+        remainingAh: round(remain, 2),
+        capacityAh: round(capacity, 2),
+        batteryC: batteryC,
+        mosC: mosC,
+        temperaturesC: [batteryC, mosC],
+        temperatureValid: [tybTempValid(batteryC), tybTempValid(mosC)]
+      };
+      if (tybState.gxCycles > 0) realtime.cycles = tybState.gxCycles;
+      var known = tybGxCells();
+      if (known.length) {
+        realtime.cells = known;
+        realtime.cellCount = known.length;
+        realtime.cellDeltaV = round(Math.max.apply(null, known) - Math.min.apply(null, known), 3);
+      }
+      if (tybState.gxChargeMos !== null) realtime.chargeMosState = tybState.gxChargeMos;
+      if (tybState.gxDischargeMos !== null) realtime.dischargeMosState = tybState.gxDischargeMos;
+      return realtime;
+    }
+    if (b.length < 34) return null;
+    var page = u8(b, 6) & 0x0F;
+    if (page > 8) return null;
+    for (var i = 0; i < 4; i++) {
+      var mv = u16be(b, 26 + i * 2);
+      tybState.gxCells[page * 4 + i] = (mv > 0 && mv < 5000) ? mv / 1000 : null;
+    }
+    if (page === 0) {
+      var flags = u8(b, 15);
+      // 原版：位为 0 表示 MOS 闭合
+      tybState.gxChargeMos = ((flags >> 5) & 1) === 0;
+      tybState.gxDischargeMos = ((flags >> 4) & 1) === 0;
+      var pageCycles = u16be(b, 21);
+      if (pageCycles > 0 && pageCycles <= 100000) tybState.gxCycles = pageCycles;
+      if (!tybState.gxGotRealtime) {
+        var pageSoc = clamp(Math.round(u8(b, 13) / 2), 0, 100);
+        tybState.gxSoc = pageSoc;
+        if (b.length >= 43) {
+          var pageRemain = u16be(b, 41) / 100;
+          tybState.gxRemain = pageRemain;
+          if (pageSoc > 0 && pageRemain > 0) {
+            var pageCapacity = (pageRemain * 100) / pageSoc;
+            if (pageCapacity > 0 && pageCapacity <= 2000) tybState.gxCapacity = pageCapacity;
+          }
+        }
+      }
+    }
+    var cells = tybGxCells();
+    var metrics = {};
+    if (cells.length) {
+      metrics.cells = cells;
+      metrics.cellCount = cells.length;
+      metrics.cellDeltaV = round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3);
+    }
+    if (tybState.gxChargeMos !== null) metrics.chargeMosState = tybState.gxChargeMos;
+    if (tybState.gxDischargeMos !== null) metrics.dischargeMosState = tybState.gxDischargeMos;
+    if (tybState.gxCycles > 0) metrics.cycles = tybState.gxCycles;
+    if (!tybState.gxGotRealtime) {
+      if (tybState.gxSoc > 0) metrics.socPct = tybState.gxSoc;
+      if (tybState.gxRemain > 0) metrics.remainingAh = round(tybState.gxRemain, 2);
+      if (tybState.gxCapacity > 0) metrics.capacityAh = round(tybState.gxCapacity, 2);
+    }
+    return metrics;
+  }
+
+  // ---------------------------------------------------------------- 德派（DEPAI TLV）
+  // 原版 DepaiAdapter：请求是 19 字节定长帧（16 字节帧头 + 1 条 3 字节 TLV 头），
+  // 应答帧 = 16 字节帧头（byte[0]=0x01 同步、byte[12..15]=载荷长度 LE32、byte[8..11]=校验）
+  // + 若干条 TLV（类型 / 单元素字节数 / 元素个数）。校验 = roll(12..帧尾) ^ roll(0..8)，
+  // roll 是逐字节累加后循环左移 1 位（Integer.rotateLeft）。
+  // 设备把电压/电流/温度拆在不同帧里，5 秒窗口内跨帧合并达标后才出一次快照。
+  var DEPAI_HEADER = 16;
+  var DEPAI_MAX_PAYLOAD = 8176;
+  var DEPAI_HOME = 0;
+  var DEPAI_MESSAGE = 6;
+  var DEPAI_BATTERY = 17;
+  var DEPAI_DEVICE = 32;
+  // 上电先按 设备信息 → 电池信息 → 首页 的顺序各要一帧（原版 INITIAL）
+  var DEPAI_INITIAL = [DEPAI_DEVICE, DEPAI_BATTERY, DEPAI_HOME];
+
+  var depaiState = {
+    running: false,
+    initial: 0,
+    nextWrite: 0,
+    nextHome: 0,
+    nextBattery: 0,
+    nextMessage: 0,
+    lastProbe: 0,
+    lastSample: 0,
+    reading: null
+  };
+
+  // 原版 DepaiAdapter.Reading：跨帧累积的读数，各字段带自己的时间戳
+  function depaiReading() {
+    return {
+      alarms: 0,
+      balance: null,
+      capacity: 0,
+      cells: [],
+      cellsAt: -5000,
+      chargeMos: null,
+      current: 0,
+      currentAt: -5000,
+      cycles: null,
+      dischargeMos: null,
+      estimated: 0,
+      mos: null,
+      newCurrent: false,
+      newVoltage: false,
+      series: 0,
+      soc: 0,
+      socAt: -15000,
+      temperatures: [],
+      totalAt: -5000,
+      voltage: 0
+    };
+  }
+
+  function depaiReset() {
+    depaiState.running = false;
+    depaiState.initial = 0;
+    depaiState.nextWrite = 0;
+    depaiState.nextHome = 0;
+    depaiState.nextBattery = 0;
+    depaiState.nextMessage = 0;
+    depaiState.lastProbe = 0;
+    depaiState.lastSample = 0;
+    depaiState.reading = depaiReading();
+  }
+  depaiReset();
+
+  // 原版 start(now)：首帧 200ms 后放行，重探时间点回拨 5 秒
+  function depaiStart(now) {
+    depaiReset();
+    depaiState.running = true;
+    depaiState.lastSample = now;
+    depaiState.lastProbe = now - 5000;
+    depaiState.nextWrite = now + 200;
+  }
+
+  // 原版 roll：逐字节累加后 Integer.rotateLeft(x, 1)
+  function depaiRoll(bytes, from, to) {
+    var acc = 0;
+    for (var i = from; i < to; i++) {
+      var sum = (acc + (bytes[i] & 0xFF)) | 0;
+      acc = (sum << 1) | (sum >>> 31);
+    }
+    return acc;
+  }
+
+  // 原版 checksum(bytes, start, end)：帧尾段（含长度与载荷）^ 帧头段
+  function depaiChecksum(bytes, start, end) {
+    return (depaiRoll(bytes, start + 12, end) ^ depaiRoll(bytes, start, start + 8)) | 0;
+  }
+
+  // 原版 nextRequest 的组帧：16 字节帧头 + 1 条 (类型, 0, 0) 的 TLV 头
+  function depaiRequest(kind) {
+    var frame = new Uint8Array(DEPAI_HEADER + 3);
+    frame[0] = 1;
+    frame[2] = 2;
+    frame[12] = 3;
+    frame[16] = kind & 0xFF;
+    var check = depaiChecksum(frame, 0, frame.length);
+    for (var i = 0; i < 4; i++) frame[8 + i] = (check >>> (i * 8)) & 0xFF;
+    return frame;
+  }
+
+  // 原版 nextRequest：每 200ms 只放一帧；上电三连之后按 首页 1.5s / 电池 6s / 消息 6s 轮询
+  function buildDepaiPoll() {
+    var now = Date.now();
+    if (!depaiState.running) depaiStart(now);
+    if (now < depaiState.nextWrite) return [];
+    // 10 秒没出过快照且距上次重探 15 秒：清缓冲与读数，重走一轮上电请求
+    if (now - depaiState.lastSample >= 10000 && now - depaiState.lastProbe >= 15000) {
+      link.buffer = new Uint8Array(0);
+      depaiState.initial = 0;
+      depaiState.reading = depaiReading();
+      depaiState.lastProbe = now;
+    }
+    var kind;
+    if (depaiState.initial < DEPAI_INITIAL.length) {
+      kind = DEPAI_INITIAL[depaiState.initial];
+      depaiState.initial += 1;
+      if (kind === DEPAI_HOME) depaiState.nextMessage = now + 750;
+    } else if (now >= depaiState.nextHome) {
+      kind = DEPAI_HOME;
+    } else if (now >= depaiState.nextBattery) {
+      kind = DEPAI_BATTERY;
+    } else if (now >= depaiState.nextMessage) {
+      kind = DEPAI_MESSAGE;
+    } else {
+      return [];
+    }
+    depaiState.nextWrite = now + 200;
+    if (kind === DEPAI_HOME) depaiState.nextHome = now + 1500;
+    if (kind === DEPAI_BATTERY) depaiState.nextBattery = now + 6000;
+    if (kind === DEPAI_MESSAGE) depaiState.nextMessage = now + 6000;
+    return [depaiRequest(kind)];
+  }
+
+  // 原版 drain：0x01 同步 + 16 字节帧头，长度越界/校验不符的帧整帧丢弃
+  function extractDepai(buffer) {
+    var items = [];
+    var offset = 0;
+    while (buffer.length - offset >= DEPAI_HEADER) {
+      if (buffer[offset] !== 0x01) { offset += 1; continue; }
+      var length = i32le(buffer, offset + 12);
+      if (length < 0 || length > DEPAI_MAX_PAYLOAD) { offset += 1; continue; }
+      var total = DEPAI_HEADER + length;
+      if (buffer.length - offset < total) break;
+      var raw = buffer.slice(offset, offset + total);
+      if (depaiChecksum(raw, 0, total) !== i32le(raw, 8)) { offset += 1; continue; }
+      items.push({ bytes: raw });
+      offset += total;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  // 德派服务 UUID：原版 BleChannel.depaiService 的 ^0+ff[0-9a-f]，
+  // 4 位短 UUID 先补成 128 位标准形式再比（归一化后统一大写）
+  function depaiServiceUuid(uuid) {
+    var value = normalizeUuid(uuid);
+    if (!value) return false;
+    if (value.length === 4) value = '0000' + value;
+    return /^0+FF[0-9A-F]/.test(value);
+  }
+
+  // 原版 BleTransport.selectChannel 的 depai 分支：命中 FFxx 服务后，
+  // 该服务里首个可写特征做写入、首个可通知特征做通知（找不到可写就用可通知的写）
+  function pickDepaiChannel(list) {
+    for (var i = 0; i < list.length; i++) {
+      var service = list[i].service;
+      if (!depaiServiceUuid(service)) continue;
+      var write = null;
+      var notify = null;
+      for (var j = 0; j < list.length; j++) {
+        if (!matchUuid(list[j].service, service)) continue;
+        if (!write && list[j].write) write = list[j];
+        if (!notify && list[j].notify) notify = list[j];
+      }
+      if (!write) write = notify;
+      if (write && notify) return channelOf(write, notify, 'depai');
+    }
+    return null;
+  }
+
+  // 原版 number = Float.intBitsToFloat(le32)
+  var depaiFloatView = new DataView(new ArrayBuffer(4));
+  function depaiNumber(b, at) {
+    depaiFloatView.setUint32(0, u32le(b, at), true);
+    return depaiFloatView.getFloat32(0, true);
+  }
+
+  // 原版 Delta：一条应答帧解出来的增量（cells/temperatures 与原版一样是定长槽）
+  function depaiSlots(size) {
+    var out = [];
+    for (var i = 0; i < size; i++) out.push(0);
+    return out;
+  }
+
+  function depaiDelta() {
+    return {
+      alarms: 0,
+      mask: 0,
+      count: 0,
+      probes: 0,
+      series: 0,
+      cells: depaiSlots(64),
+      temperatures: depaiSlots(32),
+      balance: null,
+      capacity: null,
+      charge: null,
+      chargeMos: null,
+      cycles: null,
+      discharge: null,
+      dischargeMos: null,
+      estimated: null,
+      mos: null,
+      soc: null,
+      total: null
+    };
+  }
+
+  function depaiProtection(delta, bit, on) {
+    var flag = 1 << bit;
+    delta.mask = delta.mask | flag;
+    delta.alarms = on ? (delta.alarms | flag) : (delta.alarms & ~flag);
+  }
+
+  // 原版 battery(delta, sub, 值偏移, 可用字节数)：type 12 的信息体
+  function depaiBattery(delta, b, sub, at, size) {
+    var number;
+    if (sub !== 1) {
+      if (sub === 7) {
+        if (size < 2) return false;
+        delta.series = u8(b, at) | (u8(b, at + 1) << 8);
+        return delta.series > 0 && delta.series <= 64;
+      }
+      if (sub === 3) {
+        if (size >= 4 && i32le(b, at) >= 0) delta.cycles = i32le(b, at);
+        return true;
+      }
+      if (sub === 4 || sub === 5 || sub === 12 || sub === 13) {
+        if (size < 1) return false;
+        var on = u8(b, at) !== 0;
+        if (sub === 4) delta.chargeMos = on ? 1 : 0;
+        else if (sub === 5) delta.dischargeMos = on ? 1 : 0;
+        else depaiProtection(delta, sub - 10, on);
+        return true;
+      }
+      if (sub === 25) {
+        if (size < 4) return false;
+        number = depaiNumber(b, at);
+        delta.soc = number;
+        return number >= 0 && number <= 1;
+      }
+      if (sub === 26) {
+        if (size >= 4) {
+          number = depaiNumber(b, at);
+          if (number > 0 && number <= 1000) delta.total = number;
+        }
+        return true;
+      }
+      return true;
+    }
+    if (size >= 4) {
+      number = depaiNumber(b, at);
+      if (number > 0 && number <= 2000) {
+        if (sub === 1) delta.capacity = number;
+        else delta.estimated = number;
+      }
+    }
+    return true;
+  }
+
+  // 原版 decode：TLV 逐条解析，返回 null 表示信息体或数据异常（整帧丢弃）
+  function depaiDecode(payload) {
+    var delta = depaiDelta();
+    var total = payload.length;
+    var at = 0;
+    while (at < total) {
+      if (total - at < 3) {
+        // 尾巴不足一条 TLV 头：原版要求剩余字节全为 0
+        while (at < total) {
+          if (payload[at] !== 0) return null;
+          at += 1;
+        }
+        break;
+      }
+      var type = u8(payload, at);
+      var size = u8(payload, at + 1);
+      var count = u8(payload, at + 2);
+      at += 3;
+      if (size === 0 ? count > 0 : count * size > total - at) return null;
+      for (var k = 0; k < count; k++) {
+        if (type === 1) {
+          // 单体电压：每元素 4 字节 float32，0.5~5.5V 之外整帧判错
+          if (size !== 4 || delta.count === delta.cells.length) return null;
+          var cell = depaiNumber(payload, at);
+          if (!(cell >= 0.5 && cell <= 5.5)) return null;
+          delta.cells[delta.count] = cell;
+          delta.count += 1;
+        } else if (type === 2 && u8(payload, at) <= 1) {
+          // 电流：sub 0 充电 / sub 1 放电
+          if (size < 5) return null;
+          var ampere = depaiNumber(payload, at + 1);
+          if (!(ampere >= 0 && ampere <= 10000)) return null;
+          if (u8(payload, at) === 0) delta.charge = ampere;
+          else delta.discharge = ampere;
+        } else if (type === 3 && u8(payload, at) <= 1) {
+          // 温度：sub 1 是 MOS 温度，其余按顺序进温感数组
+          if (size < 5) return null;
+          var celsius = depaiNumber(payload, at + 1);
+          if (celsius >= -50 && celsius <= 150) {
+            if (u8(payload, at) === 1) delta.mos = celsius;
+            else if (delta.probes < delta.temperatures.length) {
+              delta.temperatures[delta.probes] = celsius;
+              delta.probes += 1;
+            }
+          }
+        } else if (type === 6 && u8(payload, at) === 0 && size >= 2) {
+          // 均衡状态：0/1 有效，2 表示不支持
+          if (u8(payload, at + 1) <= 2) delta.balance = u8(payload, at + 1) === 1 ? 1 : 0;
+        } else if (type === 9 && size >= 2) {
+          // 保护位：sub 2~11 → 位 0~9，sub 40 → 位 10，sub 42 → 位 11
+          var bit = u8(payload, at) === 40 ? 10
+            : (u8(payload, at) === 42 ? 11
+              : (u8(payload, at) >= 2 && u8(payload, at) <= 11 ? u8(payload, at) - 2 : -1));
+          if (bit >= 0) depaiProtection(delta, bit, u8(payload, at + 1) !== 0);
+        } else if (type === 10 && u8(payload, at) === 7 && size >= 5) {
+          if (i32le(payload, at + 1) >= 0) delta.cycles = i32le(payload, at + 1);
+        } else if (type === 12) {
+          if (!depaiBattery(delta, payload, u8(payload, at), at + 1, size - 1)) return null;
+        }
+        at += size;
+      }
+    }
+    return delta;
+  }
+
+  // 原版 merge：跨帧累积 → 达标后出一次快照
+  function depaiMerge(delta) {
+    var now = Date.now();
+    var r = depaiState.reading;
+    if (!r) {
+      r = depaiReading();
+      depaiState.reading = r;
+    }
+    if (delta.series > 0) r.series = delta.series;
+    if (delta.capacity !== null) r.capacity = delta.capacity;
+    if (delta.estimated !== null) r.estimated = delta.estimated;
+    if (delta.soc !== null) {
+      r.soc = delta.soc;
+      r.socAt = now;
+    }
+    if (delta.mos !== null) r.mos = delta.mos;
+    if (delta.probes > 0) r.temperatures = delta.temperatures.slice(0, delta.probes);
+    if (delta.chargeMos !== null) r.chargeMos = delta.chargeMos;
+    if (delta.dischargeMos !== null) r.dischargeMos = delta.dischargeMos;
+    if (delta.balance !== null) r.balance = delta.balance;
+    if (delta.cycles !== null) r.cycles = delta.cycles;
+    r.alarms = (r.alarms & ~delta.mask) | delta.alarms;
+    if (delta.charge !== null || delta.discharge !== null) {
+      var charge = delta.charge === null ? 0 : delta.charge;
+      var discharge = delta.discharge === null ? 0 : delta.discharge;
+      if (charge <= discharge) charge = -discharge;
+      r.current = charge;
+      r.currentAt = now;
+      r.newCurrent = true;
+    }
+    if (delta.count > 0) {
+      r.cells = delta.cells.slice(0, delta.count);
+      r.cellsAt = now;
+      r.newVoltage = true;
+    }
+    if (delta.total !== null) {
+      r.voltage = delta.total;
+      r.totalAt = now;
+      r.newVoltage = true;
+    }
+    // 电压 + 电流要凑在 5 秒内、SOC 15 秒内有效，才允许出数
+    if (!r.newVoltage || !r.newCurrent) return {};
+    if (now - r.currentAt >= 5000 || now - r.socAt >= 15000) return {};
+    var useCells = now - r.cellsAt < 5000 && r.cells.length > 0 && (r.series === 0 || r.series === r.cells.length);
+    var total = now - r.totalAt < 5000 ? r.voltage : 0;
+    var voltage = total;
+    if (useCells) {
+      voltage = 0;
+      for (var i = 0; i < r.cells.length; i++) voltage += r.cells[i];
+    }
+    if (!(voltage > 0)) return {};
+    r.newCurrent = false;
+    r.newVoltage = false;
+    var rated = st.ratedAh > 1 && st.ratedAh <= 2000 ? st.ratedAh : 0;
+    var capacity = r.capacity > 0 ? r.capacity : (r.estimated > 0 ? r.estimated : rated);
+    depaiState.lastSample = now;
+    return depaiMetrics(r, voltage, capacity, useCells);
+  }
+
+  // 对应原版 sink.sample(new BmsSnapshot("DEPAI", "depai_tlv", ...))
+  function depaiMetrics(r, voltage, capacity, useCells) {
+    var cells = [];
+    if (useCells) {
+      for (var i = 0; i < r.cells.length; i++) cells.push(round(r.cells[i], 3));
+    }
+    var temps = [];
+    var valid = [];
+    var batteryC = null;
+    for (var t = 0; t < r.temperatures.length; t++) {
+      var v = r.temperatures[t];
+      var ok = isFinite(v) && v >= -50 && v <= 150;
+      temps.push(isFinite(v) ? round(v, 1) : null);
+      valid.push(ok);
+      if (ok && (batteryC === null || v > batteryC)) batteryC = round(v, 1);
+    }
+    var metrics = {
+      voltageV: round(voltage, 2),
+      currentA: round(r.current, 2),
+      remainingAh: round(capacity * r.soc, 2),
+      capacityAh: round(capacity, 2),
+      socPct: Math.round(r.soc * 100),
+      batteryC: batteryC,
+      cells: cells,
+      cellCount: cells.length,
+      cellDeltaV: cells.length ? round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3) : 0,
+      temperaturesC: temps,
+      temperatureValid: valid,
+      protectionBits: String(r.alarms)
+    };
+    if (r.mos !== null) metrics.mosC = round(r.mos, 1);
+    if (r.chargeMos !== null) metrics.chargeMosState = r.chargeMos !== 0;
+    if (r.dischargeMos !== null) metrics.dischargeMosState = r.dischargeMos !== 0;
+    if (r.balance !== null) metrics.equilibriumState = r.balance !== 0;
+    if (r.cycles !== null) metrics.cycles = r.cycles;
+    return metrics;
+  }
+
+  function parseDepai(frame) {
+    if (!frame || !frame.bytes) return null;
+    var delta = depaiDecode(frame.bytes.slice(DEPAI_HEADER));
+    if (!delta) return null;
+    return depaiMerge(delta);
+  }
+
+  // ---------------------------------------------------------------- 比亚迪（BYD F403）
+  // 原版 BydAdapter：请求和应答都是 ASCII 十六进制字符串，一页 124 字节由三块拼成
+  //   块0 60 字节 → page 0..59，块1 59 字节 → page 60..118，块2 5 字节 → page 119..123
+  // 帧 = F4 03 <块长> <块长字节载荷> <CRC16-Modbus 低字节> <高字节>，CRC 覆盖前「块长+3」字节
+  // 时序：块间 280ms、整页收齐 1000ms 后再起；单块超时 2600ms，失败 400ms 重试，
+  //       连续两次失败回到块 0 并等 2500ms 重新同步整页（PerformanceMode 关档取值）
+  var BYD_PAGE_SIZE = 124;
+  var BYD_BLOCK_COUNTS = [60, 59, 5];
+  var BYD_BLOCK_OFFSETS = [0, 60, 119];
+  var BYD_HEADER_NIBBLES = [0xF, 0x4, 0x0, 0x3];
+  var BYD_REQUESTS = ['F40310003C9445', 'F403103C3BC487', 'F40310770573A7'];
+  var BYD_BLOCK_TIMEOUT_MS = 2600;
+  var BYD_RETRY_DELAY_MS = 400;
+  var BYD_RESYNC_DELAY_MS = 2500;
+  var BYD_BLOCK_GAP_MS = 280;
+  var BYD_PAGE_GAP_MS = 1000;
+
+  var bydState = {
+    active: false,
+    pending: false,
+    block: 0,
+    attempts: 0,
+    requestedAt: 0,
+    nextAt: 0,
+    page: new Uint8Array(BYD_PAGE_SIZE)
+  };
+
+  function bydReset() {
+    bydState.active = false;
+    bydState.pending = false;
+    bydState.block = 0;
+    bydState.attempts = 0;
+    bydState.requestedAt = 0;
+    bydState.nextAt = 0;
+    for (var i = 0; i < bydState.page.length; i++) bydState.page[i] = 0;
+  }
+
+  // 原版 BydAdapter.named：^FD[0-9A-F]{6,} 或者名字里带 BYD / 6445 / 比亚迪 / 亚迪
+  function bydNamed(name) {
+    var text = String(name == null ? '' : name).replace(/^\s+|\s+$/g, '');
+    if (!text) return false;
+    if (/^FD[0-9A-F]{6,}/i.test(text)) return true;
+    var upper = text.toUpperCase();
+    return upper.indexOf('BYD') >= 0 || upper.indexOf('6445') >= 0 ||
+      text.indexOf('比亚迪') >= 0 || text.indexOf('亚迪') >= 0;
+  }
+
+  // 原版 BydAdapter.nusService：服务 UUID 等于 6E400001… 或以 6e40 开头
+  function bydNusService(services) {
+    var list = services || [];
+    for (var i = 0; i < list.length; i++) {
+      var uuid = normalizeUuid(list[i] && (list[i].service || list[i].uuid || ''));
+      if (uuid && uuid.indexOf('6E40') === 0) return true;
+    }
+    return false;
+  }
+
+  // 原版 BydAdapter.crc16Modbus：初值 0xFFFF，多项式 0xA001
+  function bydCrc16(bytes, length) {
+    var crc = 0xFFFF;
+    for (var i = 0; i < length; i++) {
+      crc ^= bytes[i] & 0xFF;
+      for (var b = 0; b < 8; b++) {
+        crc = ((crc & 1) === 0 ? 0 : 0xA001) ^ (crc >>> 1);
+      }
+    }
+    return crc & 0xFFFF;
+  }
+
+  // 原版 hexDigit：只认 0-9 / A-F / a-f，其余字符当分隔符
+  function bydNibble(code) {
+    if (code >= 0x30 && code <= 0x39) return code - 0x30;
+    if (code >= 0x41 && code <= 0x46) return code - 0x37;
+    if (code >= 0x61 && code <= 0x66) return code - 0x57;
+    return -1;
+  }
+
+  // 原版 REQUESTS：请求字符串按 US_ASCII 直接写出去（每帧 14 字节字符）
+  function bydRequest(index) {
+    var text = BYD_REQUESTS[index];
+    var frame = new Uint8Array(text.length);
+    for (var i = 0; i < text.length; i++) frame[i] = text.charCodeAt(i) & 0xFF;
+    return frame;
+  }
+
+  // 原版 nextRequest：同一时刻只等一块；超时按 failBlock 重试/重同步
+  function buildBydPoll() {
+    var now = Date.now();
+    if (!bydState.active) {
+      bydState.active = true;
+      bydState.pending = false;
+      bydState.block = 0;
+      bydState.attempts = 0;
+      bydState.nextAt = now;
+    }
+    if (bydState.pending) {
+      if (now - bydState.requestedAt < BYD_BLOCK_TIMEOUT_MS) return [];
+      bydFailBlock(now);
+      return [];
+    }
+    if (now < bydState.nextAt) return [];
+    bydState.pending = true;
+    bydState.requestedAt = now;
+    return [bydRequest(bydState.block)];
+  }
+
+  // 原版 failBlock：前两次 400ms 后重试同一块，第三次回到块 0 等 2500ms 整页重同步
+  function bydFailBlock(now) {
+    bydState.pending = false;
+    bydState.attempts += 1;
+    if (bydState.attempts < 3) {
+      bydState.nextAt = now + BYD_RETRY_DELAY_MS;
+      return;
+    }
+    bydState.attempts = 0;
+    bydState.block = 0;
+    bydState.nextAt = now + BYD_RESYNC_DELAY_MS;
+  }
+
+  // 原版 onBytes 的字符流清洗：按 F4 03 <长度> 找帧头，攒够「块长+5」字节后交给 parse 验 CRC
+  function extractByd(buffer) {
+    var items = [];
+    var offset = 0;
+    while (offset + 6 <= buffer.length) {
+      var header = true;
+      for (var h = 0; h < 4; h++) {
+        if (bydNibble(u8(buffer, offset + h)) !== BYD_HEADER_NIBBLES[h]) { header = false; break; }
+      }
+      if (!header) { offset += 1; continue; }
+      var hi = bydNibble(u8(buffer, offset + 4));
+      var lo = bydNibble(u8(buffer, offset + 5));
+      if (hi < 0 || lo < 0) { offset += 1; continue; }
+      var count = (hi << 4) | lo;
+      if (count !== BYD_BLOCK_COUNTS[0] && count !== BYD_BLOCK_COUNTS[1] && count !== BYD_BLOCK_COUNTS[2]) {
+        offset += 1;
+        continue;
+      }
+      var total = count + 5;
+      if (buffer.length - offset < total * 2) break;
+      var bytes = new Uint8Array(total);
+      var broken = false;
+      for (var i = 0; i < total; i++) {
+        var n1 = bydNibble(u8(buffer, offset + i * 2));
+        var n2 = bydNibble(u8(buffer, offset + i * 2 + 1));
+        if (n1 < 0 || n2 < 0) { broken = true; break; }
+        bytes[i] = (n1 << 4) | n2;
+      }
+      if (broken) { offset += 1; continue; }
+      items.push({
+        kind: count,
+        bytes: bytes,
+        crcOk: bydCrc16(bytes, count + 3) === ((bytes[count + 3] & 0xFF) | ((bytes[count + 4] & 0xFF) << 8))
+      });
+      offset += total * 2;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  // 原版 onBytes 的收块逻辑：只有当前正在等的那一块会计入 page，乱序块直接丢
+  function parseByd(frame) {
+    if (!frame || !frame.bytes) return null;
+    if (!bydState.active || !bydState.pending) return {};
+    var now = Date.now();
+    if (!frame.crcOk) {
+      bydFailBlock(now);
+      return null;
+    }
+    var count = frame.kind;
+    if (count !== BYD_BLOCK_COUNTS[bydState.block]) return {};
+    var index = bydState.block;
+    bydState.page.set(frame.bytes.slice(3, 3 + count), BYD_BLOCK_OFFSETS[index]);
+    bydState.pending = false;
+    bydState.attempts = 0;
+    bydState.block = index + 1;
+    if (bydState.block >= BYD_BLOCK_COUNTS.length) {
+      bydState.block = 0;
+      bydState.nextAt = now + BYD_PAGE_GAP_MS;
+      return bydParsePage();
+    }
+    bydState.nextAt = now + BYD_BLOCK_GAP_MS;
+    return {};
+  }
+
+  // 原版 parsePage：page 偏移 20 总压、48 SOC、24/26 双电流、28/30/32 温度、
+  // 50 SOH、52 剩余容量、56 额定容量、60 循环、63 串数、68 起为单体电压
+  function bydParsePage() {
+    var page = bydState.page;
+    var voltage = u16le(page, 20) / 100;
+    var series = u8(page, 63);
+    if (series < 1 || series > 24 || voltage < 1 || voltage > 200) return null;
+    var cells = [];
+    for (var i = 0; i < series; i++) {
+      var mv = u16le(page, 68 + i * 2);
+      if (mv >= 1 && mv <= 6000) cells.push(round(mv / 1000, 3));
+    }
+    var socRaw = u16le(page, 48);
+    var soc = socRaw > 1000 ? 0 : socRaw / 10;
+    var current = i16le(page, 24) / 100;
+    var currentAlt = i16le(page, 26) / 100;
+    // 原版：两路电流相差 ≤2A 或主路绝对值不大于备路时取两者均值
+    if (Math.abs(current - currentAlt) <= 2 || Math.abs(current) <= Math.abs(currentAlt)) {
+      current = (current + currentAlt) / 2;
+    }
+    var temps = [];
+    var valid = [];
+    var offsets = [28, 30, 32];
+    for (var t = 0; t < offsets.length; t++) {
+      var temp = u16le(page, offsets[t]) / 10;
+      if (temp !== 0 && temp >= -40 && temp <= 120) {
+        temps.push(round(temp, 1));
+        valid.push(true);
+      }
+    }
+    var batteryC = null;
+    for (var m = 0; m < temps.length; m++) {
+      if (batteryC === null || temps[m] > batteryC) batteryC = temps[m];
+    }
+    // 原版 PackCapacity.rated(界面额定, 帧内额定)：界面设置优先，其次帧内（1~2000Ah 才算）
+    var reportedCapacity = u16le(page, 56) / 1000;
+    var rated = 0;
+    if (st.ratedAh > 1 && st.ratedAh <= 2000) rated = st.ratedAh;
+    else if (reportedCapacity > 1 && reportedCapacity <= 2000) rated = reportedCapacity;
+    // 剩余容量：先用 SOC×额定，帧内剩余与它相差不大时改用帧内值
+    var remaining = rated > 0 ? soc * rated / 100 : 0;
+    var reportedRemaining = u32le(page, 52) / 1000;
+    if (rated > 0 && reportedRemaining > 0 && reportedRemaining <= rated * 1.02 &&
+      Math.abs(reportedRemaining - remaining) < Math.max(2, rated * 0.12)) {
+      remaining = reportedRemaining;
+    }
+    var metrics = {
+      voltageV: round(voltage, 2),
+      currentA: round(current, 2),
+      socPct: Math.max(0, Math.min(100, Math.round(soc))),
+      remainingAh: round(remaining, 2),
+      capacityAh: round(rated, 2),
+      batteryC: batteryC,
+      cells: cells,
+      cellCount: cells.length,
+      cellDeltaV: cells.length ? round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3) : 0,
+      temperaturesC: temps,
+      temperatureValid: valid,
+      cycles: u16le(page, 60)
+    };
+    // 原版 SOH 取 50 处（0.1%）；反编译的三元条件被还原成恒空，这里按原意只认 0 < 值 ≤ 100
+    var soh = u16le(page, 50) / 10;
+    if (soh > 0 && soh <= 100) metrics.sohPct = round(soh, 1);
+    return metrics;
+  }
+
+  // ---------------------------------------------------------------- 电岭（DIANLING dl_fc17）
+  // 原版 DianlingAdapter：私有帧 + secp256k1 ECDH 握手 + AES-128-CBC（NoPadding，末块补 0）业务帧
+  //   帧 = <magic 2> <00 40> <fn> <序号 LE16> <01 00 01 00> <载荷长 LE16> <载荷> <和校验 LE16>
+  //   主机→设备明文 magic A5 5A，设备→主机明文 magic 5A A5；加密后整帧（含帧头与校验）都是密文
+  //   握手 fn 0：载荷是 64 字节未压缩公钥 X||Y（不加密）；共享密钥 = ECDH 点乘结果的 X 坐标
+  //   业务 fn 23（0x17）：载荷为空；密钥 = 共享密钥前 16 字节，IV = 共享密钥后 16 字节
+  // 原版 reverse 是「计量方向」界面开关（MeterAdapter.detect 把它归到计量方向类），
+  // 桥上暂按 false，电流取反与原版 decode(..., reverse=false) 的 !reverse 分支一致
+  var DL_CIPHER_BYTES = 32;
+  var DL_REQUEST_TIMEOUT_MS = 3000;
+  var DL_READ_GAP_MS = 1000;
+
+  var dlState = {
+    privateKey: null,
+    publicKey: null,
+    secret: null,
+    serial: 0,
+    pending: -1,
+    sentAt: 0,
+    nextAt: 0,
+    note: '',
+    reverse: false,
+    broken: false
+  };
+
+  function dianlingReset() {
+    dlState.privateKey = null;
+    dlState.publicKey = null;
+    dlState.secret = null;
+    dlState.serial = 0;
+    dlState.pending = -1;
+    dlState.sentAt = 0;
+    dlState.nextAt = 0;
+    dlState.note = '';
+    dlState.broken = false;
+  }
+
+  function dianlingSay(text) {
+    if (dlState.note === text) return;
+    dlState.note = text;
+    log('ble', text);
+  }
+
+  // 原版 DianlingAdapter.sum16：逐字节累加，16 位回绕
+  function dianlingSum16(bytes, from, to) {
+    var sum = 0;
+    for (var i = from; i < to; i++) sum = (sum + (bytes[i] & 0xFF)) & 0xFFFF;
+    return sum;
+  }
+
+  // 原版 DianlingAdapter.buildFrame：13 字节帧头 + 载荷 + 16 位和校验
+  function dianlingFrame(fn, payload, serial, fromDevice) {
+    var length = payload ? payload.length : 0;
+    var frame = new Uint8Array(length + 15);
+    frame[0] = fromDevice ? 0x5A : 0xA5;
+    frame[1] = fromDevice ? 0xA5 : 0x5A;
+    frame[2] = 0;
+    frame[3] = 0x40;
+    frame[4] = fn & 0xFF;
+    frame[5] = serial & 0xFF;
+    frame[6] = (serial >>> 8) & 0xFF;
+    frame[7] = 1;
+    frame[8] = 0;
+    frame[9] = 1;
+    frame[10] = 0;
+    frame[11] = length & 0xFF;
+    frame[12] = (length >>> 8) & 0xFF;
+    var i;
+    if (length > 0) {
+      if (fromDevice || length > 4) {
+        frame.set(payload, 13);
+      } else {
+        // 原版：4 字节以内的短载荷且主机方向时按倒序填
+        for (i = 0; i < length; i++) frame[13 + i] = payload[length - 1 - i];
+      }
+    }
+    var sum = dianlingSum16(frame, 0, length + 13);
+    frame[length + 13] = sum & 0xFF;
+    frame[length + 14] = (sum >>> 8) & 0xFF;
+    return frame;
+  }
+
+  // ---- AES-128/CBC/NoPadding（原版 Cipher.getInstance("AES/CBC/NoPadding")）----
+  var dlAesBoxes = null;
+
+  function dlRotl8(value, shift) {
+    return ((value << shift) | (value >>> (8 - shift))) & 0xFF;
+  }
+
+  function dlXtime(value) {
+    return ((value << 1) ^ ((value & 0x80) ? 0x1B : 0)) & 0xFF;
+  }
+
+  function dlMul8(a, b) {
+    var product = 0;
+    var x = a & 0xFF;
+    var y = b & 0xFF;
+    for (var i = 0; i < 8; i++) {
+      if (y & 1) product ^= x;
+      x = dlXtime(x);
+      y >>= 1;
+    }
+    return product & 0xFF;
+  }
+
+  // 按 GF(2^8) 逆元 + 仿射变换现场生成 S 盒，避免手抄 256 项常量
+  function dianlingAesTables() {
+    if (dlAesBoxes) return dlAesBoxes;
+    var sbox = new Uint8Array(256);
+    var inverse = new Uint8Array(256);
+    var p = 1;
+    var q = 1;
+    do {
+      p = (p ^ (p << 1) ^ ((p & 0x80) ? 0x1B : 0)) & 0xFF;
+      q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 0xFF;
+      if (q & 0x80) q ^= 0x09;
+      sbox[p] = (q ^ dlRotl8(q, 1) ^ dlRotl8(q, 2) ^ dlRotl8(q, 3) ^ dlRotl8(q, 4)) ^ 0x63;
+    } while (p !== 1);
+    sbox[0] = 0x63;
+    for (var i = 0; i < 256; i++) inverse[sbox[i] & 0xFF] = i;
+    dlAesBoxes = { sbox: sbox, inverse: inverse };
+    return dlAesBoxes;
+  }
+
+  function dianlingAesRoundKeys(key) {
+    var sbox = dianlingAesTables().sbox;
+    var w = new Uint8Array(176);
+    w.set(key.slice(0, 16), 0);
+    var rcon = 1;
+    for (var i = 16; i < 176; i += 4) {
+      var t0 = w[i - 4], t1 = w[i - 3], t2 = w[i - 2], t3 = w[i - 1];
+      if (i % 16 === 0) {
+        var head = t0;
+        t0 = sbox[t1] ^ rcon;
+        t1 = sbox[t2];
+        t2 = sbox[t3];
+        t3 = sbox[head];
+        rcon = dlXtime(rcon);
+      }
+      w[i] = w[i - 16] ^ t0;
+      w[i + 1] = w[i - 15] ^ t1;
+      w[i + 2] = w[i - 14] ^ t2;
+      w[i + 3] = w[i - 13] ^ t3;
+    }
+    return w;
+  }
+
+  function dianlingAesEncryptBlock(input, inAt, w, out, outAt) {
+    var sbox = dianlingAesTables().sbox;
+    var s = new Uint8Array(16);
+    var i, round;
+    for (i = 0; i < 16; i++) s[i] = input[inAt + i] ^ w[i];
+    for (round = 1; round <= 10; round++) {
+      for (i = 0; i < 16; i++) s[i] = sbox[s[i]];
+      var t = s.slice(0);
+      s[1] = t[5]; s[5] = t[9]; s[9] = t[13]; s[13] = t[1];
+      s[2] = t[10]; s[6] = t[14]; s[10] = t[2]; s[14] = t[6];
+      s[3] = t[15]; s[7] = t[3]; s[11] = t[7]; s[15] = t[11];
+      if (round !== 10) {
+        for (var c = 0; c < 4; c++) {
+          var a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+          s[c * 4] = dlMul8(a0, 2) ^ dlMul8(a1, 3) ^ a2 ^ a3;
+          s[c * 4 + 1] = a0 ^ dlMul8(a1, 2) ^ dlMul8(a2, 3) ^ a3;
+          s[c * 4 + 2] = a0 ^ a1 ^ dlMul8(a2, 2) ^ dlMul8(a3, 3);
+          s[c * 4 + 3] = dlMul8(a0, 3) ^ a1 ^ a2 ^ dlMul8(a3, 2);
+        }
+      }
+      for (i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
+    }
+    for (i = 0; i < 16; i++) out[outAt + i] = s[i];
+  }
+
+  function dianlingAesDecryptBlock(input, inAt, w, out, outAt) {
+    var inverse = dianlingAesTables().inverse;
+    var s = new Uint8Array(16);
+    var i, round;
+    for (i = 0; i < 16; i++) s[i] = input[inAt + i] ^ w[160 + i];
+    for (round = 9; round >= 1; round--) {
+      var t = s.slice(0);
+      s[1] = t[13]; s[5] = t[1]; s[9] = t[5]; s[13] = t[9];
+      s[2] = t[10]; s[6] = t[14]; s[10] = t[2]; s[14] = t[6];
+      s[3] = t[7]; s[7] = t[11]; s[11] = t[15]; s[15] = t[3];
+      for (i = 0; i < 16; i++) s[i] = inverse[s[i]];
+      for (i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
+      for (var c = 0; c < 4; c++) {
+        var a0 = s[c * 4], a1 = s[c * 4 + 1], a2 = s[c * 4 + 2], a3 = s[c * 4 + 3];
+        s[c * 4] = dlMul8(a0, 14) ^ dlMul8(a1, 11) ^ dlMul8(a2, 13) ^ dlMul8(a3, 9);
+        s[c * 4 + 1] = dlMul8(a0, 9) ^ dlMul8(a1, 14) ^ dlMul8(a2, 11) ^ dlMul8(a3, 13);
+        s[c * 4 + 2] = dlMul8(a0, 13) ^ dlMul8(a1, 9) ^ dlMul8(a2, 14) ^ dlMul8(a3, 11);
+        s[c * 4 + 3] = dlMul8(a0, 11) ^ dlMul8(a1, 13) ^ dlMul8(a2, 9) ^ dlMul8(a3, 14);
+      }
+    }
+    var last = s.slice(0);
+    s[1] = last[13]; s[5] = last[1]; s[9] = last[5]; s[13] = last[9];
+    s[2] = last[10]; s[6] = last[14]; s[10] = last[2]; s[14] = last[6];
+    s[3] = last[7]; s[7] = last[11]; s[11] = last[15]; s[15] = last[3];
+    for (i = 0; i < 16; i++) out[outAt + i] = inverse[s[i]] ^ w[i];
+  }
+
+  // 原版 DianlingAdapter.crypt：加密时补 0 到 16 字节对齐，解密时要求密文按块对齐
+  function dianlingCrypt(bytes, secret, encrypt) {
+    if (!secret || secret.length !== DL_CIPHER_BYTES || !bytes || !bytes.length || bytes.length > 160) return null;
+    var data = bytes;
+    var i;
+    if (encrypt) {
+      var pad = (16 - (data.length & 15)) & 15;
+      if (pad > 0) {
+        var padded = new Uint8Array(data.length + pad);
+        padded.set(data, 0);
+        data = padded;
+      }
+    } else if ((data.length & 15) !== 0) {
+      return null;
+    }
+    var w = dianlingAesRoundKeys(secret.slice(0, 16));
+    var chain = secret.slice(16, 32);
+    var out = new Uint8Array(data.length);
+    var block = new Uint8Array(16);
+    for (var at = 0; at < data.length; at += 16) {
+      if (encrypt) {
+        for (i = 0; i < 16; i++) block[i] = data[at + i] ^ chain[i];
+        dianlingAesEncryptBlock(block, 0, w, out, at);
+        chain = out.slice(at, at + 16);
+      } else {
+        dianlingAesDecryptBlock(data, at, w, block, 0);
+        for (i = 0; i < 16; i++) out[at + i] = block[i] ^ chain[i];
+        chain = data.slice(at, at + 16);
+      }
+    }
+    return out;
+  }
+
+  // ---- secp256k1（原版内嵌 Secp256k1，曲线参数与点乘结果一致；桥里用 BigInt 实现）----
+  var dlCurve = null;
+
+  function dianlingCurve() {
+    if (dlCurve) return dlCurve;
+    if (typeof BigInt !== 'function') return null;
+    try {
+      var big = BigInt;
+      dlCurve = {
+        p: big('0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F'),
+        n: big('0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141'),
+        gx: big('0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798'),
+        gy: big('0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8'),
+        zero: big(0),
+        one: big(1),
+        two: big(2),
+        three: big(3),
+        seven: big(7)
+      };
+    } catch (e) {
+      dlCurve = null;
+    }
+    return dlCurve;
+  }
+
+  function dlFromBig(bytes) {
+    var text = '';
+    for (var i = 0; i < bytes.length; i++) text += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+    return BigInt('0x' + (text || '0'));
+  }
+
+  // 原版 Secp256k1.toFixed32：大端定长 32 字节
+  function dlToFixed32(value) {
+    var text = value.toString(16);
+    while (text.length < 64) text = '0' + text;
+    if (text.length > 64) text = text.slice(text.length - 64);
+    var out = new Uint8Array(32);
+    for (var i = 0; i < 32; i++) out[i] = parseInt(text.substr(i * 2, 2), 16);
+    return out;
+  }
+
+  function dlMod(a, m) {
+    var rest = a % m;
+    return rest < 0 ? rest + m : rest;
+  }
+
+  // 模逆（扩展欧几里得）：WebView 的 BigInt 没有 modInverse
+  function dlInverse(a, m) {
+    var curve = dianlingCurve();
+    // 不变式：low ≡ x0·a、high ≡ x1·a (mod m)，low 递降到 1 时 x0 就是逆元
+    var low = dlMod(a, m);
+    var high = m;
+    var x0 = curve.one;
+    var x1 = curve.zero;
+    while (low > curve.one) {
+      var q = high / low;
+      var left = high - q * low;
+      high = low;
+      low = left;
+      var step = x1 - q * x0;
+      x1 = x0;
+      x0 = step;
+    }
+    return dlMod(x0, m);
+  }
+
+  function dlPointDouble(point) {
+    var curve = dianlingCurve();
+    var p = curve.p;
+    if (!point || point.y === curve.zero) return null;
+    var slope = dlMod(curve.three * point.x * point.x * dlInverse(curve.two * point.y, p), p);
+    var x = dlMod(slope * slope - curve.two * point.x, p);
+    return { x: x, y: dlMod(slope * (point.x - x) - point.y, p) };
+  }
+
+  function dlPointAdd(a, b) {
+    var curve = dianlingCurve();
+    var p = curve.p;
+    if (!a) return b;
+    if (!b) return a;
+    if (a.x === b.x) {
+      if (dlMod(a.y + b.y, p) === curve.zero) return null;
+      return dlPointDouble(a);
+    }
+    var slope = dlMod((b.y - a.y) * dlInverse(b.x - a.x, p), p);
+    var x = dlMod(slope * slope - a.x - b.x, p);
+    return { x: x, y: dlMod(slope * (a.x - x) - a.y, p) };
+  }
+
+  function dlPointMul(scalar, point) {
+    var curve = dianlingCurve();
+    var result = null;
+    var addend = point;
+    var k = scalar;
+    while (k > curve.zero) {
+      if (k % curve.two === curve.one) result = dlPointAdd(result, addend);
+      addend = dlPointDouble(addend);
+      k = k / curve.two;
+    }
+    return result;
+  }
+
+  // 原版 Secp256k1.isOnCurve / isValidPublicKey：64 字节 X||Y，且必须在曲线上
+  function dianlingOnCurve(publicKey) {
+    var curve = dianlingCurve();
+    if (!curve || !publicKey || publicKey.length !== 64) return false;
+    var x = dlFromBig(publicKey.slice(0, 32));
+    var y = dlFromBig(publicKey.slice(32, 64));
+    if (x >= curve.p || y >= curve.p) return false;
+    return dlMod(y * y, curve.p) === dlMod(x * x * x + curve.seven, curve.p);
+  }
+
+  function dianlingRandom(bytes) {
+    var seed = Date.now() & 0x7FFFFFFF;
+    for (var i = 0; i < bytes.length; i++) {
+      seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF;
+      bytes[i] = (Math.floor(Math.random() * 256) ^ ((seed >>> 16) & 0xFF)) & 0xFF;
+    }
+  }
+
+  // 原版 Secp256k1.generateKeyPair(null)：随机私钥 + 公钥 X||Y
+  function dianlingGenerateKeyPair() {
+    var curve = dianlingCurve();
+    if (!curve) return false;
+    var key = new Uint8Array(32);
+    for (var attempt = 0; attempt < 64; attempt++) {
+      dianlingRandom(key);
+      var scalar = dlFromBig(key);
+      if (scalar <= curve.zero || scalar >= curve.n) continue;
+      var point = dlPointMul(scalar, { x: curve.gx, y: curve.gy });
+      if (!point) continue;
+      var publicKey = new Uint8Array(64);
+      publicKey.set(dlToFixed32(point.x), 0);
+      publicKey.set(dlToFixed32(point.y), 32);
+      dlState.privateKey = key;
+      dlState.publicKey = publicKey;
+      return true;
+    }
+    return false;
+  }
+
+  // 原版 Secp256k1.sharedSecret：取点乘结果的 X 坐标做 32 字节共享密钥
+  function dianlingSharedSecret(peer) {
+    var curve = dianlingCurve();
+    if (!curve || !dlState.privateKey || !dianlingOnCurve(peer)) return null;
+    var point = dlPointMul(dlFromBig(dlState.privateKey), {
+      x: dlFromBig(peer.slice(0, 32)),
+      y: dlFromBig(peer.slice(32, 64))
+    });
+    if (!point) return null;
+    var secret = dlToFixed32(point.x);
+    for (var i = 0; i < secret.length; i++) {
+      if (secret[i] !== 0) return secret;
+    }
+    return null;
+  }
+
+  // 原版 nextRequest：未握手时发公钥（fn 0，明文），握手后发 fn 23（整帧加密）
+  function buildDianlingPoll() {
+    if (dlState.broken) return [];
+    var now = Date.now();
+    if (dlState.pending >= 0) {
+      // 原版 REQUEST_TIMEOUT_MS：3 秒没回就放弃这一拍，下一拍重发
+      if (now - dlState.sentAt < DL_REQUEST_TIMEOUT_MS) return [];
+      dlState.pending = -1;
+      dianlingSay(dlState.secret ? '电岭 · 实时读取超时' : '电岭 · 本地握手超时');
+    }
+    if (now < dlState.nextAt) return [];
+    if (!dlState.secret && !dlState.privateKey && !dianlingGenerateKeyPair()) {
+      dlState.broken = true;
+      dianlingSay('电岭 · 加密会话初始化失败');
+      return [];
+    }
+    dlState.serial = (dlState.serial + 1) & 0xFFFF;
+    var fn = dlState.secret ? 23 : 0;
+    var frame = dianlingFrame(fn, fn === 0 ? dlState.publicKey : new Uint8Array(0), dlState.serial, false);
+    if (fn !== 0) {
+      frame = dianlingCrypt(frame, dlState.secret, true);
+      if (!frame) return [];
+    }
+    dlState.pending = fn;
+    dlState.sentAt = now;
+    dlState.nextAt = 0;
+    dianlingSay(fn === 0 ? '电岭 · 正在握手' : '电岭 · 读取实时数据');
+    return [frame];
+  }
+
+  // 帧同步：握手阶段收明文（magic 5A A5），握手后按 16 字节块先解密再验帧头与和校验
+  function extractDianling(buffer) {
+    var items = [];
+    var offset = 0;
+    // 原版 onBytes 在没发出请求时直接丢包
+    if (dlState.pending < 0) return { items: items, rest: new Uint8Array(0) };
+    if (!dlState.secret) {
+      while (buffer.length - offset >= 13) {
+        if (!(u8(buffer, offset) === 0x5A && u8(buffer, offset + 1) === 0xA5 &&
+              u8(buffer, offset + 2) === 0x00 && u8(buffer, offset + 3) === 0x40)) {
+          offset += 1;
+          continue;
+        }
+        var total = u16le(buffer, offset + 11) + 15;
+        if (total > 160) { offset += 1; continue; }
+        if (buffer.length - offset < total) break;
+        var plain = buffer.slice(offset, offset + total);
+        if (dianlingSum16(plain, 0, total - 2) !== u16le(plain, total - 2)) { offset += 1; continue; }
+        items.push({ secure: false, bytes: plain });
+        offset += total;
+      }
+      return { items: items, rest: buffer.slice(offset) };
+    }
+    while (buffer.length - offset >= 16) {
+      var avail = buffer.length - offset;
+      var chunk = buffer.slice(offset, offset + (avail - (avail & 15)));
+      var opened = dianlingCrypt(chunk, dlState.secret, false);
+      if (!opened || opened.length < 15 ||
+          !(u8(opened, 0) === 0x5A && u8(opened, 1) === 0xA5 && u8(opened, 2) === 0x00 && u8(opened, 3) === 0x40)) {
+        offset += 16;
+        continue;
+      }
+      var length = u16le(opened, 11) + 15;
+      if (length > 160) { offset += 16; continue; }
+      var need = Math.floor((length + 15) / 16) * 16;
+      if (chunk.length < need) break;
+      var frame = opened.slice(0, length);
+      if (dianlingSum16(frame, 0, length - 2) !== u16le(frame, length - 2)) { offset += 16; continue; }
+      items.push({ secure: true, bytes: frame });
+      offset += need;
+    }
+    return { items: items, rest: buffer.slice(offset) };
+  }
+
+  // 原版 handleFrame：功能码/序号不一致即丢；握手回包算共享密钥，业务回包按 decode 出数
+  function parseDianling(item) {
+    if (!item || !item.bytes) return null;
+    var frame = item.bytes;
+    if (dlState.pending < 0) return null;
+    var fn = u8(frame, 4);
+    if (fn !== dlState.pending) return null;
+    if (u16le(frame, 5) !== dlState.serial || u16le(frame, 7) !== 1 || u16le(frame, 9) !== 1) {
+      dlState.pending = -1;
+      dianlingSay('电岭 · 回复序号不匹配');
+      return null;
+    }
+    var content = frame.slice(13, frame.length - 2);
+    if (fn === 0) {
+      var secret = dianlingSharedSecret(content);
+      dlState.pending = -1;
+      dlState.privateKey = null;
+      dlState.publicKey = null;
+      if (!secret) {
+        dianlingSay('电岭 · 握手公钥无效');
+        return null;
+      }
+      dlState.secret = secret;
+      dlState.nextAt = 0;
+      dianlingSay('电岭 · 握手成功');
+      return {};
+    }
+    var metrics = dianlingDecode(content, dlState.reverse);
+    dlState.pending = -1;
+    if (!metrics) {
+      dianlingSay('电岭 · 实时数据布局或范围异常');
+      return null;
+    }
+    dlState.nextAt = Date.now() + DL_READ_GAP_MS;
+    dianlingSay('电岭 DL · 只读');
+    return metrics;
+  }
+
+  // 原版 DianlingAdapter.decode：容量/剩余、SOC、电流、单体、温度，宽布局（32 字节前缀）另有名字与循环
+  function dianlingDecode(content, reverse) {
+    var length = content.length;
+    if (length < 46 || length > 145) return null;
+    // 原版：≥78 字节时首位可打印且前 32 字节都是可打印/0，就当作带 ASCII 名字的宽布局
+    var named = length >= 78 && u8(content, 0) >= 32 && u8(content, 0) <= 126;
+    var n;
+    if (named) {
+      for (n = 0; n < 32; n++) {
+        var code = u8(content, n);
+        if (code !== 0 && (code < 32 || code > 126)) { named = false; break; }
+      }
+    }
+    var wide = length >= 142 || named;
+    var base = wide ? 32 : 0;
+    var dataAt = wide ? 78 : 46;
+    if (length < dataAt) return null;
+
+    var cellCount = u8(content, base + 1);
+    var tempCount = u8(content, base + 20);
+    if (cellCount < 1 || cellCount > 32 || length < cellCount * 2 + dataAt) return null;
+    if (tempCount > 9) tempCount = 9;
+
+    var voltage = u16le(content, base + 10) / 10;
+    if (!(voltage > 0 && voltage <= 650)) return null;
+    var current = i16le(content, base + 12) / 10;
+    if (!reverse) current = -current;
+    if (Math.abs(current) < 1e-9) current = 0;
+
+    var capacity = dianlingCapacity(u32le(content, base + 2));
+    var remaining = dianlingCapacity(u32le(content, base + 6));
+
+    var soc = u16le(content, base + 18);
+    if (soc > 100) {
+      if (capacity <= 0) return null;
+      soc = clamp(Math.round(remaining * 100 / capacity), 0, 100);
+    }
+    // 原版 PackCapacity.rated(界面额定, 0)：帧内容量为 0 时用界面额定值兜底
+    var rated = st.ratedAh > 1 && st.ratedAh <= 2000 ? st.ratedAh : 0;
+    if (!(capacity > 0) && rated > 0) {
+      if (!(remaining > 0)) remaining = soc * rated / 100;
+      capacity = rated;
+    }
+
+    var cells = [];
+    for (n = 0; n < cellCount; n++) {
+      var raw = u16le(content, dataAt + n * 2);
+      if (raw === 0 || raw === 0xFFFF) continue;
+      var mv = raw > 10000 ? Math.round(raw / 13.4) : raw;
+      if (mv >= 500 && mv <= 6000) cells.push(round(mv / 1000, 3));
+    }
+    // 原版 MeterInfo.completeCells：所有槽都落在 0.5~5.5V 才整体出数
+    var complete = cells.length === cellCount;
+    var metrics = {
+      voltageV: round(voltage, 2),
+      currentA: round(current, 2),
+      socPct: soc,
+      capacityAh: round(capacity, 2),
+      remainingAh: round(remaining, 2),
+      protectionBits: '0',
+      cells: complete ? cells : [],
+      cellCount: complete ? cells.length : 0,
+      cellDeltaV: complete && cells.length > 1 ? round(Math.max.apply(null, cells) - Math.min.apply(null, cells), 3) : null
+    };
+
+    var temps = [];
+    var valid = [];
+    var hottest = null;
+    for (n = 0; n < tempCount; n++) {
+      var cell = content[base + 21 + n];
+      var temp = cell > 127 ? cell - 256 : cell;
+      var ok = temp >= -50 && temp <= 120;
+      temps.push(ok ? temp : null);
+      valid.push(ok);
+      if (ok && (hottest === null || temp > hottest)) hottest = temp;
+    }
+    metrics.temperaturesC = temps;
+    metrics.temperatureValid = valid;
+    metrics.batteryC = hottest;
+
+    if (wide) {
+      var cycles = u32le(content, 74);
+      if (cycles !== 0xFFFFFFFF && cycles <= 100000) metrics.cycles = cycles;
+    }
+    return metrics;
+  }
+
+  // 原版 decode 的容量换算：0xFFFFFFFF 视为空，超出 0~2000Ah 一律按 0
+  function dianlingCapacity(raw) {
+    var value = raw === 0xFFFFFFFF ? 0 : raw / 10;
+    if (value < 0 || value > 2000) value = 0;
+    return value;
   }
 
   // ---------------------------------------------------------------- 指标合并与快照
