@@ -157,7 +157,7 @@ class BleBridge(private val context: Context, private val onEvent: (String, JSON
                 onFound(payload)
             }
 
-            override fun onScanError(errorCode: Int) {
+            override fun onScanFailed(errorCode: Int) {
                 if (scanCallback !== this) return
                 val message = "扫描出错（$errorCode）"
                 val done = streamOnDone
