@@ -3,7 +3,6 @@ package cn.local.bmsbridge
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -45,6 +44,8 @@ class MainActivity : Activity() {
     companion object {
         const val VERSION = "1.0.8"
         private const val REQ_PERMISSIONS = 1001
+        private const val REQ_BLE_SCAN = 1002
+        private const val BLE_SCAN_MS = 12000L
         private const val ALERT_CHANNEL = "bms_alerts"
     }
 
@@ -55,6 +56,7 @@ class MainActivity : Activity() {
 
     private var uiReady = false
     private var pendingDeepLink: String? = null
+    private var pendingBleScan = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -190,7 +192,8 @@ class MainActivity : Activity() {
                 }
             }
 
-            "select_bms" -> ble.scan(6000) { devices -> runOnUiThread { showDevicePicker(devices) } }
+            "select_bms" -> startBleScan()
+            "ble_scan_stop" -> ble.stopScanStream()
 
             "ble_connect" -> ble.connect(payload.optString("id"))
             "ble_disconnect" -> ble.disconnect()
@@ -260,25 +263,45 @@ class MainActivity : Activity() {
         .put("expireText", "永久解锁")
         .put("landTrial", JSONObject().put("status", "pro").put("totalSec", 7200).put("remainingSec", 7200).put("startedAt", 0))
 
-    // ---------------------------------------------------------------- 设备选择
+    // ---------------------------------------------------------------- 设备扫描（流式）
 
-    private fun showDevicePicker(devices: List<JSONObject>) {
-        if (devices.isEmpty()) {
-            emit("toast", JSONObject().put("message", "没有发现附近的 BLE 设备"))
+    /**
+     * 点「扫描设备」后立刻开始扫描：每发现一台设备就回推一条 ble_scan_result，
+     * 页面自己渲染弹层，不再弹系统 AlertDialog。
+     * 没有扫描权限时先申请权限并记下待扫描，授权通过后在
+     * onRequestPermissionsResult 里自动重试。
+     */
+    private fun startBleScan() {
+        if (!ble.hasScanPermission()) {
+            pendingBleScan = true
+            requestBleScanPermissions()
             return
         }
-        val labels = devices.map { "${it.optString("name")}\n${it.optString("id")}" }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("选择电池设备")
-            .setItems(labels) { _, index ->
-                val device = devices.getOrNull(index) ?: return@setItems
-                emit(
-                    "ble_pick",
-                    JSONObject().put("id", device.optString("id")).put("name", device.optString("name"))
-                )
-            }
-            .setNegativeButton("取消", null)
-            .show()
+        emit("ble_scan_started", JSONObject().put("durationMs", BLE_SCAN_MS))
+        ble.scanStream(
+            BLE_SCAN_MS,
+            onFound = { device -> emit("ble_scan_result", device) },
+            onError = { message -> emit("toast", JSONObject().put("message", message)) },
+            onDone = { count -> emit("ble_scan_done", JSONObject().put("count", count)) }
+        )
+    }
+
+    private fun requestBleScanPermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (!isGranted(Manifest.permission.BLUETOOTH_SCAN)) needed.add(Manifest.permission.BLUETOOTH_SCAN)
+            if (!isGranted(Manifest.permission.BLUETOOTH_CONNECT)) needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        if (needed.isEmpty()) {
+            pendingBleScan = false
+            emit("toast", JSONObject().put("message", "蓝牙扫描权限被拒绝，请在系统设置中允许"))
+            emit("ble_scan_done", JSONObject().put("count", 0))
+            return
+        }
+        requestPermissions(needed.toTypedArray(), REQ_BLE_SCAN)
     }
 
     // ---------------------------------------------------------------- 定位
@@ -391,6 +414,18 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         emitGpsState()
+        if (requestCode == REQ_BLE_SCAN) {
+            val retry = pendingBleScan
+            pendingBleScan = false
+            if (retry) {
+                if (ble.hasScanPermission()) {
+                    startBleScan()
+                } else {
+                    emit("toast", JSONObject().put("message", "未授权蓝牙权限，无法扫描设备"))
+                    emit("ble_scan_done", JSONObject().put("count", 0))
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- 通知

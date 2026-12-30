@@ -36,6 +36,8 @@ class BleBridge(private val context: Context, private val onEvent: (String, JSON
     private var scanCallback: ScanCallback? = null
     private val scanResults = LinkedHashMap<String, JSONObject>()
     private val characteristics = HashMap<String, BluetoothGattCharacteristic>()
+    private var streamOnDone: ((Int) -> Unit)? = null
+    private var streamCount = 0
 
     fun hasScanPermission(): Boolean = if (Build.VERSION.SDK_INT >= 31) {
         granted(Manifest.permission.BLUETOOTH_SCAN)
@@ -76,18 +78,8 @@ class BleBridge(private val context: Context, private val onEvent: (String, JSON
 
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val device = result.device ?: return
-                val address = device.address ?: return
-                val name = try {
-                    result.scanRecord?.deviceName ?: device.name
-                } catch (e: SecurityException) {
-                    null
-                }
-                val payload = JSONObject()
-                    .put("id", address)
-                    .put("name", if (name.isNullOrBlank()) "未知设备" else name)
-                    .put("rssi", result.rssi)
-                scanResults[address] = payload
+                val payload = devicePayload(result) ?: return
+                scanResults[payload.optString("id")] = payload
             }
         }
         scanCallback = callback
@@ -116,6 +108,123 @@ class BleBridge(private val context: Context, private val onEvent: (String, JSON
             adapter?.bluetoothLeScanner?.stopScan(callback)
         } catch (e: Exception) {
         }
+    }
+
+    // ---------------------------------------------------------------- 流式扫描
+
+    /**
+     * 流式扫描：每发现一台新设备（按 address 去重）立刻回调 onFound，
+     * 扫描结束时回调 onDone(设备数)。失败原因先通过 onError 回调。
+     * 结束条件：到达 durationMs，或外部调用 stopScanStream()。
+     */
+    fun scanStream(
+        durationMs: Long = 12000,
+        onFound: (JSONObject) -> Unit,
+        onError: (String) -> Unit,
+        onDone: (Int) -> Unit
+    ) {
+        val bluetooth = adapter
+        if (bluetooth == null) {
+            failScan("当前设备不支持蓝牙", onError, onDone)
+            return
+        }
+        if (!bluetooth.isEnabled) {
+            failScan("请先打开手机蓝牙", onError, onDone)
+            return
+        }
+        if (!hasScanPermission()) {
+            failScan("蓝牙扫描权限被拒绝", onError, onDone)
+            return
+        }
+        val scanner = bluetooth.bluetoothLeScanner
+        if (scanner == null) {
+            failScan("无法开始扫描：蓝牙扫描器不可用", onError, onDone)
+            return
+        }
+
+        stopScan()
+        scanResults.clear()
+        streamCount = 0
+        streamOnDone = onDone
+        val seen = HashSet<String>()
+
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val payload = devicePayload(result) ?: return
+                val address = payload.optString("id")
+                if (address.isEmpty() || !seen.add(address)) return
+                streamCount = seen.size
+                onFound(payload)
+            }
+
+            override fun onScanError(errorCode: Int) {
+                if (scanCallback !== this) return
+                val message = "扫描出错（$errorCode）"
+                val done = streamOnDone
+                streamOnDone = null
+                val count = streamCount
+                stopScan()
+                emitState("failed", message)
+                onError(message)
+                done?.invoke(count)
+            }
+        }
+        scanCallback = callback
+
+        try {
+            val settings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+            scanner.startScan(null, settings, callback)
+        } catch (e: SecurityException) {
+            scanCallback = null
+            streamOnDone = null
+            failScan("蓝牙扫描权限被拒绝", onError, onDone)
+            return
+        } catch (e: Exception) {
+            scanCallback = null
+            streamOnDone = null
+            failScan("无法开始扫描：${e.message}", onError, onDone)
+            return
+        }
+
+        handler.postDelayed({
+            if (scanCallback !== callback) return@postDelayed
+            val done = streamOnDone
+            streamOnDone = null
+            val count = streamCount
+            stopScan()
+            done?.invoke(count)
+        }, durationMs)
+    }
+
+    /** 页面点「停止扫描」时调用；没有进行中的流式扫描则忽略。 */
+    fun stopScanStream() {
+        val done = streamOnDone ?: return
+        streamOnDone = null
+        val count = streamCount
+        stopScan()
+        done.invoke(count)
+    }
+
+    private fun failScan(message: String, onError: (String) -> Unit, onDone: (Int) -> Unit) {
+        emitState("failed", message)
+        onError(message)
+        onDone(0)
+    }
+
+    private fun devicePayload(result: ScanResult): JSONObject? {
+        val device = result.device ?: return null
+        val address = device.address ?: return null
+        val name = try {
+            result.scanRecord?.deviceName ?: device.name
+        } catch (e: SecurityException) {
+            null
+        }
+        return JSONObject()
+            .put("id", address)
+            .put("name", if (name.isNullOrBlank()) "未知设备" else name)
+            .put("rssi", result.rssi)
     }
 
     // ---------------------------------------------------------------- 连接

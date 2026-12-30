@@ -40,6 +40,7 @@
     lastFailure: '',
     autoConnect: true,
     autoRide: false,
+    scan: null,
     landscapeSpeed: null,
     historyRevision: 0,
     lowBattery: { allowed: false, phone: true, threshold: 15 },
@@ -422,6 +423,20 @@
         post('select_bms', {});
         break;
 
+      // 页面在扫描弹层里选中设备后回调，行为与原生 ble_pick 一致
+      case 'ble_pick':
+        if (payload.id) {
+          upsertDevice(String(payload.id), String(payload.name || 'BMS'));
+          st.selectedId = String(payload.id);
+          savePrefs('selectedId', st.selectedId);
+          connectSelected();
+        }
+        break;
+
+      case 'ble_scan_stop':
+        post('ble_scan_stop', {});
+        break;
+
       case 'set_bms_protocol':
         selectProtocol(String(payload.protocol || 'jk'));
         break;
@@ -631,15 +646,6 @@
       // ---- 1.0.7 新增：本机没有对应硬件或系统能力的入口 ----
       case 'meter_settings':
         note('暂未接入原车仪表');
-        break;
-
-      case 'tpms_bind_start':
-      case 'tpms_bind_pick':
-      case 'tpms_bind_cancel':
-      case 'tpms_config':
-      case 'tpms_swap':
-      case 'tpms_unbind':
-        note('暂未接入胎压传感器');
         break;
 
       case 'xh_battery_location':
@@ -1155,12 +1161,13 @@
     var device = findDevice(id);
     var ts = Date.now();
     if (!device) {
-      device = { id: id, address: '', name: name || 'BMS', protocol: st.protocol, channel: '', connected: false, lastUsedAt: ts, lastConnectedAt: 0 };
+      // 新设备先留空协议：等用户选择或连接成功识别后再固化，避免默认值抢先占位
+      device = { id: id, address: '', name: name || 'BMS', protocol: protocolFromName(name) || '', channel: '', connected: false, lastUsedAt: ts, lastConnectedAt: 0 };
       st.devices.unshift(device);
     } else {
-      device.name = name || device.name;
+      if (name) device.name = name;
       device.lastUsedAt = ts;
-      device.protocol = st.protocol || device.protocol;
+      // 已记录过协议的设备保持自己的协议，不再被设备页的当前选择覆盖
     }
     st.devices = st.devices.slice(0, 12);
     saveDevices();
@@ -1195,8 +1202,13 @@
     }
     var device = findDevice(st.selectedId);
     if (device) {
-      device.protocol = protocol;
-      saveDevices();
+      // 已连接过的设备保留自己识别到的协议；只有从未记录过的设备才吃当前选择
+      if (!device.protocol) {
+        device.protocol = protocol;
+        saveDevices();
+      } else if (device.protocol !== protocol) {
+        note((device.name || '该电池') + ' 已记录为 ' + (PROTOCOL_NAMES[device.protocol] || device.protocol) + '，仍按记录连接');
+      }
       connectSelected();
     } else {
       publish();
@@ -1209,17 +1221,15 @@
       note('请先选择 BMS 设备');
       return;
     }
-    // 用户手动选过协议就以界面为准，否则按设备广播名自动识别（与原版 ProtocolRegistry.match 对齐）
-    var wanted = st.protocolExplicit ? st.protocol : (device.protocol || st.protocol);
-    if (!st.protocolExplicit) {
-      var detected = protocolFromName(device.name);
-      if (detected) wanted = detected;
-    }
-    if (!SUPPORTED[wanted]) wanted = device.protocol || 'jk';
-    if (!SUPPORTED[wanted]) wanted = 'jk';
+    // 设备记录优先（连接成功后自动保存的名字与协议），其次按广播名识别，最后才用界面默认协议
+    var detected = protocolFromName(device.name);
+    var wanted = device.protocol || detected || st.protocol;
+    if (!SUPPORTED[wanted]) wanted = detected;
+    if (!SUPPORTED[wanted]) wanted = device.protocol && SUPPORTED[device.protocol] ? device.protocol : 'jk';
     st.protocol = wanted;
-    if (device.protocol !== wanted) {
-      device.protocol = wanted;
+    // 只把真实识别结果写回设备记录；兜底值不固化，否则新设备会被占位后再也改不了
+    if (detected && SUPPORTED[detected] && device.protocol !== detected) {
+      device.protocol = detected;
       saveDevices();
     }
     st.lastFailure = '';
@@ -6130,13 +6140,6 @@
       priorRideBatteryId: '',
       historyRevision: st.historyRevision,
       locationReady: !!gps.lastFixAt,
-      // 胎压传感器为独立硬件，未接入，页面显示"未绑定"
-      tpms: {
-        unit: 'bar', lowBar: 1.6, highBar: 4.0, highTempC: 70,
-        bindingPos: -1, scanning: false, updatedAt: 0, nearby: [],
-        front: { bound: false, hasData: false, alarms: [] },
-        rear: { bound: false, hasData: false, alarms: [] }
-      },
       track: gps.track
     };
 
@@ -6298,7 +6301,8 @@
     else speedFilter.still = 0;
     if (speedFilter.still >= 2) v = 0;
     speedFilter.ema = speedFilter.ema * 0.45 + v * 0.55;
-    if (speedFilter.ema < 1) speedFilter.ema = 0;
+    // 静止死区：人站着时 GPS 速度会在 0~1 km/h 抖动，低于 2.5 km/h 一律按 0 显示
+    if (speedFilter.ema < 2.5) speedFilter.ema = 0;
     return round(speedFilter.ema, 1);
   }
 
@@ -6517,6 +6521,33 @@
         break;
       case 'ble_data':
         onBleData(String(data.hex || ''));
+        break;
+      case 'ble_scan_started':
+        // 流式扫描开始：清空上一轮结果，供页面渲染扫描弹层
+        st.scan = { active: true, devices: [] };
+        deliver(ev);
+        break;
+      case 'ble_scan_result':
+        if (!st.scan) st.scan = { active: true, devices: [] };
+        var scanId = String(data.id || '');
+        if (scanId) {
+          var scanSeen = false;
+          for (var si = 0; si < st.scan.devices.length; si++) {
+            if (st.scan.devices[si].id === scanId) {
+              st.scan.devices[si] = { id: scanId, name: String(data.name || ''), rssi: Number(data.rssi) || 0 };
+              scanSeen = true;
+              break;
+            }
+          }
+          if (!scanSeen) st.scan.devices.push({ id: scanId, name: String(data.name || ''), rssi: Number(data.rssi) || 0 });
+        }
+        deliver(ev);
+        break;
+      case 'ble_scan_done':
+        if (!st.scan) st.scan = { active: false, devices: [] };
+        st.scan.active = false;
+        st.scan.count = st.scan.devices.length;
+        deliver(ev);
         break;
       case 'ble_pick':
         var picked = upsertDevice(String(data.id || ''), String(data.name || 'BMS'));

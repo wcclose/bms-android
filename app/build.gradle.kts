@@ -11,7 +11,7 @@ android {
         applicationId = "cn.local.bmsbridge"
         minSdk = 24
         targetSdk = 34
-        versionCode = 109
+        versionCode = 110
         versionName = "1.0.8"
     }
 

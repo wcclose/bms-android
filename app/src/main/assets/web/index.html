@@ -7,11 +7,10 @@
 <title>BMS 随行 · 手机端 0.5.0 前端</title>
 <style>
 :root{color-scheme:dark;--bg:#080f17;--panel:#101e2c;--card:#152738;--muted:#8aa0b4;--line:#24394b;--text:#f1f7ff;--aqua:#58dddf;--lime:#d4fb48;--blue:#3e90ec;--orange:#ffab5f;--bad:#fa7380;--ok:#58da9b}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 15% 10%,#173654 0,transparent 35%),radial-gradient(circle at 85% 8%,#1e3150 0,transparent 40%),#07101a;color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}button:disabled{opacity:.48;cursor:not-allowed}.wrap{max-width:1250px;margin:auto;padding:34px 24px 64px}.topline{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin:0 0 25px}.topline h1{font-size:clamp(23px,3vw,32px);margin:8px 0 7px;letter-spacing:.01em}.eyebrow{letter-spacing:.15em;font-weight:800;font-size:11px;text-transform:uppercase;color:var(--aqua)}.subtle{color:#91a9bf;line-height:1.65}.topline p{margin:0}.chip{font-size:11px;font-weight:750;border-radius:20px;border:1px solid #32604f;background:#123829;color:#a8f0d0;padding:8px 11px;white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(340px,414px) minmax(0,1fr);gap:27px;align-items:start}.phone-col{display:flex;flex-direction:column;gap:10px;align-items:center}.phone{width:100%;max-width:398px;background:#07131e;border:8px solid #202c39;border-radius:39px;box-shadow:0 22px 60px #0006,inset 0 0 0 2px #415264;overflow:hidden;position:relative}.phone-screen{position:relative;min-height:708px;height:738px;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(160deg,#0c1e2d,#07121c 45%,#091824)}.phone-status{height:34px;display:flex;align-items:center;justify-content:space-between;padding:6px 22px 0;font-size:12px;font-weight:700;color:#dce9f6}.phone-status span:last-child{letter-spacing:.1em}.phone-header{padding:11px 20px 12px;display:flex;align-items:center;gap:11px}.appicon{width:46px;height:46px;object-fit:cover;border-radius:13px;flex:none}.phone-header h2{font-size:19px;line-height:1.1;margin:0 0 4px}.version{font-size:10px;color:#83a1b5}.outline-tag{margin-left:auto;border:1px solid #2f536a;background:#132b3e;border-radius:20px;font-size:11px;padding:5px 9px;color:#9cdbff}.phone-tabs{display:flex;padding:0 16px;gap:3px;border-bottom:1px solid var(--line)}.tab-btn{flex:1;min-width:0;color:#93aac0;border:0;background:transparent;padding:13px 2px 12px;font-size:12px;font-weight:700;border-bottom:2px solid transparent}.tab-btn.active{color:#e9faff;border-color:var(--aqua)}.phone-body{overflow:auto;overscroll-behavior:contain;flex:1;padding:16px 17px 18px;scrollbar-width:thin;scrollbar-color:#33536b transparent}.pane{display:none}.pane.active{display:block}.phone-bottom{height:26px;display:flex;align-items:center;justify-content:center;border-top:1px solid #1c2b3d;flex:none}.home-line{width:104px;height:4px;background:#e6ebf0;border-radius:10px;opacity:.78}.tagline{display:flex;align-items:center;gap:7px;font-size:12px;color:#89b4cc;margin-bottom:12px}.dot{width:7px;height:7px;border-radius:50%;background:#708396;display:inline-block;flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 0 3px #58da9b15}.dot.warn{background:var(--orange)}.dot.off{background:var(--bad)}.section{background:linear-gradient(150deg,#152a3c,#112131);border:1px solid #294456;border-radius:20px;padding:16px;margin-bottom:13px}.section.emphasis{background:linear-gradient(140deg,#194060,#142b40 50%,#101e2a);border-color:#42657c}.row{display:flex;align-items:center;justify-content:space-between;gap:9px}.row-start{display:flex;align-items:center;gap:9px}.grow{flex:1;min-width:0}.label{font-size:12px;color:#a3baca}.hint{font-size:11px;color:#829bad;line-height:1.5}.kpi-large{font-size:46px;font-weight:780;letter-spacing:-2px;line-height:1.05;font-variant-numeric:tabular-nums}.unit{font-size:13px;color:#b3cadd;font-weight:600;letter-spacing:0}.soc-wrap{display:flex;align-items:center;gap:14px;padding:7px 0 10px}.soc-meter{height:110px;width:110px;position:relative;flex:none}.soc-meter svg{width:100%;height:100%;transform:rotate(-90deg)}.soc-meter circle{fill:none;stroke-width:9;stroke-linecap:round}.soc-meter .track{stroke:#314b62}.soc-meter .progress{stroke:var(--lime);transition:stroke-dasharray .45s}.soc-number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:820}.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{background:#142b3f;border:1px solid #294359;padding:12px;border-radius:13px;min-width:0}.stat-val{font-weight:750;font-size:21px;margin-top:6px;font-variant-numeric:tabular-nums}.stat-val small{font-size:12px;color:#b2cbdc;font-weight:500;margin-left:3px}.btn{border:none;border-radius:12px;min-height:42px;padding:10px 14px;font-weight:750;font-size:13px;transition:background .15s}.btn.primary{background:linear-gradient(115deg,#4ccfcb,#70e0bd);color:#06232d}.btn.secondary{background:#1a374a;color:#d3e5f1;border:1px solid #34596e}.btn.danger{background:#3b252e;color:#ffaeb8;border:1px solid #714553}.btn.full{width:100%}.btn.small{min-height:34px;padding:7px 10px;font-size:11px}.btnset{display:flex;flex-wrap:wrap;gap:8px}.progressbar{height:6px;background:#203a4e;border-radius:10px;overflow:hidden;margin-top:8px}.progressbar>span{display:block;background:linear-gradient(90deg,#3aa6e2,#d4fb48);height:100%;width:53%;transition:width .3s}.status-msg{display:flex;gap:7px;align-items:center;color:#a9d2e9;font-size:11px}.pill{display:inline-block;padding:3px 8px;border-radius:9px;background:#173e36;color:#7ee7bb;font-size:10px;font-weight:750}.pill.off{background:#402c36;color:#f3a5b0}.big-speed{text-align:center;padding:7px 0 12px}.big-speed .digits{font-size:83px;font-weight:850;line-height:1;letter-spacing:-5px;font-variant-numeric:tabular-nums}.big-speed .speed-unit{font-size:13px;color:#aecbda}.speed-topline{display:flex;justify-content:space-between;align-items:center}.wave{height:82px;width:100%;display:block}.four-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.four-stats>div{background:#122b3d;border-radius:12px;padding:11px;border:1px solid #294357}.four-stats b{display:block;font-size:20px;margin-top:6px;font-variant-numeric:tabular-nums}.four-stats small{font-size:10px;font-weight:500;color:#99b3c6}.switchrow{display:flex;align-items:center;gap:10px;justify-content:space-between}.switch{position:relative;width:47px;height:28px;border-radius:40px;background:#345060;border:1px solid #456176;cursor:pointer;flex:none}.switch::after{content:"";position:absolute;width:20px;height:20px;background:#b4c5d0;border-radius:50%;top:3px;left:3px;transition:transform .2s,background .2s}.switch[aria-checked="true"]{background:#22646a;border-color:#42bfc7}.switch[aria-checked="true"]::after{background:#7ae8dc;transform:translateX(19px)}.device{padding:11px 0;border-bottom:1px solid #2a3f52;display:flex;justify-content:space-between;align-items:center;gap:8px}.device:last-child{border-bottom:0;padding-bottom:0}.icon-round{width:34px;height:34px;border:1px solid #385770;border-radius:11px;background:#1a3d50;display:grid;place-items:center;color:#a2def1;flex:none;font-size:16px}.device strong{font-size:13px}.device .hint{margin-top:4px}.muted{color:#92aabb}.logentry{padding:11px 0;border-bottom:1px solid #284256;display:flex;gap:9px;align-items:flex-start}.logentry:last-child{border:none}.logtime{font-size:10px;color:#7393a7;width:48px;flex:none;margin-top:2px}.logtype{font-size:10px;color:#64dcd6;border:1px solid #37656c;border-radius:7px;padding:2px 5px;margin-bottom:4px;display:inline-block}.logtext{font-size:12px;line-height:1.5;color:#b6ccdc;overflow-wrap:anywhere}.side{display:flex;flex-direction:column;gap:17px}.stage{padding:21px;background:linear-gradient(145deg,#112638 0,#0e1d2d);border:1px solid #274358;border-radius:24px;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}.stage h3,.panel h3{font-size:16px;margin:0}.watch-wrap{display:flex;justify-content:center}.watch{width:224px;aspect-ratio:0.70;max-width:100%;padding:15px 10px;border:6px solid #72808a;border-radius:53px;box-shadow:0 0 0 4px #1c2227,0 15px 30px #0007;position:relative;background:#050a10}.watch::before,.watch::after{content:"";position:absolute;top:-30px;left:24%;width:52%;height:24px;background:linear-gradient(90deg,#a9adae,#d7d6c6,#9e9f9a);border-radius:11px 11px 0 0}.watch::after{top:auto;bottom:-30px;border-radius:0 0 11px 11px}.watch-screen{height:100%;border-radius:34px;background:radial-gradient(ellipse at 50% 0,#14223a,#050a11 60%);padding:12px 10px;overflow:hidden;display:flex;flex-direction:column;touch-action:pan-y;user-select:none}.watch-head{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;white-space:nowrap}.watch-head img{width:17px;height:17px;object-fit:cover;border-radius:5px}.watch-head small{font-size:8px;color:#a9c0ce;font-weight:400;margin-left:auto}.watch-inner{flex:1;min-height:0;display:flex;flex-direction:column}.watch-page{display:none;height:100%;flex:1;flex-direction:column}.watch-page.active{display:flex}.watch-caption{font-size:9px;color:#cee1e8;text-align:center}.watch-speed{text-align:center;font-size:57px;font-weight:800;letter-spacing:-3px;line-height:1.04;margin-top:18px}.watch-speed small{display:block;color:#b1c9df;font-size:11px;letter-spacing:0;margin-top:3px}.watch-charge{font-size:14px;color:var(--lime);font-weight:800;text-align:center;padding:13px 0 4px}.watch-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.watch-pair div{background:#13263b;border:1px solid #284961;border-radius:8px;padding:8px 6px;font-size:9px;color:#bad0da}.watch-pair b{font-size:15px;display:block;color:white;margin:4px 0 0}.watch-pair em{font-size:9px;font-style:normal;color:#9ab3c4}.watch-footer{display:flex;justify-content:center;gap:5px;margin-top:auto;padding-top:9px}.watch-footer span{width:5px;height:5px;border-radius:50%;background:#47667b}.watch-footer span.active{background:var(--lime)}.watch-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}.watch-center .big{font-size:39px;font-weight:800}.watch-center .bluearc{height:13px;width:112px;border-top:6px solid #5ba7db;border-radius:50%;margin:7px 0}.watch-center .tiny{color:var(--lime);font-size:10px}.cellgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:18px}.cellgrid span{background:#123044;border-radius:5px;padding:6px 0;font-size:9px;text-align:center;color:#b9e1f0}.cellgrid b{display:block;color:#fff;font-size:9px;margin-top:3px}.control-line{display:flex;justify-content:center;gap:9px;align-items:center;margin-top:8px}.roundbtn{width:39px;height:39px;border-radius:50%;border:1px solid #3a6075;background:#193547;color:#d5f3f5;font-size:19px}.page-number{color:#bbd1df;font-size:12px;min-width:85px;text-align:center}.mini-explain{color:#92aebe;font-size:12px;line-height:1.75}.mini-explain strong{color:#dfeefa}.panel{background:#122434;border:1px solid #294357;padding:19px;border-radius:22px}.panel-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.formline{margin-top:15px}.formline:first-of-type{margin-top:0}.formline label{display:flex;align-items:center;justify-content:space-between;color:#bad1df;font-size:12px;margin-bottom:7px}.formline output{font-weight:760;color:#f4fbff;font-size:15px}.formline input{accent-color:#62dbd3;width:100%;cursor:pointer}.guide{display:grid;grid-template-columns:1fr 1fr;gap:10px}.guide div{background:#132b3d;border:1px solid #2a455b;border-radius:13px;padding:12px}.guide b{font-size:12px}.guide p{color:#a4bdce;font-size:11px;line-height:1.55;margin:6px 0 0}.toast{position:absolute;bottom:44px;left:20px;right:20px;padding:10px 12px;border:1px solid #5a91a9;border-radius:13px;background:#22435a;color:#e5fcff;line-height:1.5;font-size:12px;text-align:center;opacity:0;transform:translateY(12px);pointer-events:none;transition:all .22s;z-index:8}.toast.show{opacity:1;transform:none}.footnote{color:#7998af;font-size:12px;margin-top:13px;line-height:1.65}.footnote a{color:#85d0e9}.screen-note{font-size:11px;color:#98b1c3;text-align:center;line-height:1.5}.tiny-info{font-size:10px;color:#abc7d7;line-height:1.4}.error-note{color:#ffaeab;font-size:11px;margin-top:8px;min-height:1.4em}.stat-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#9dbaca;font-size:11px;margin-top:10px}.badge{border-radius:8px;padding:5px 7px;background:#18354b;color:#8fdaf4;font-size:10px}.two-action{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hide{display:none!important}.watch-closed{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;font-size:12px;color:#9ab4c8}.small-svg{width:16px;height:16px;vertical-align:-3px}.watch-status{font-size:9px;color:#99b2c0;text-align:center;margin:6px 0}.buttons-row{display:flex;flex-wrap:wrap;gap:8px}.buttons-row .btn{flex:1}.powerbar{height:7px;border-radius:15px;background:#284a5e;overflow:hidden}.powerbar span{height:100%;display:block;background:linear-gradient(90deg,#3c99dc,#64e2d0,#d4fb48);width:50%}
-.watch-charge{padding:6px 0 2px;font-size:13px}.watch-pair{gap:5px;margin-top:6px}.watch-pair div{padding:5px 5px;font-size:8px}.watch-pair b{font-size:13px;margin:2px 0 0}.watch-pair em{font-size:8px}.watch-speed{font-size:46px;margin-top:7px;line-height:1}.watch-speed small{font-size:9px;margin-top:1px}.watch-footer{padding-top:2px}.watch-status{margin:2px 0;font-size:8px}.watch-center .big{font-size:33px}.cellgrid{margin-top:8px;gap:4px}.cellgrid span{padding:4px 0}
-@media(max-width:950px){.layout{grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:15px}.stage{display:block}.mini-explain{margin-bottom:15px}.wrap{padding:22px 15px 50px}.guide{grid-template-columns:1fr}}
-@media(max-width:750px){.layout{display:flex;flex-direction:column;align-items:stretch;gap:22px}.phone-col{width:100%}.phone{max-width:420px}.stage{display:grid;grid-template-columns:1fr 1fr}.topline{align-items:flex-start}.topline .chip{white-space:normal;text-align:center}.topline h1{font-size:25px}.wrap{padding:17px 12px 35px}.phone-screen{height:705px}.side{width:100%}}
-@media(max-width:430px){.topline{flex-direction:column}.phone{border-width:5px;border-radius:29px}.phone-screen{height:695px;min-height:690px}.stage{grid-template-columns:1fr}.watch-wrap{margin:22px 0}.watch{width:218px}.stage .mini-explain{margin-bottom:8px}.guide{grid-template-columns:1fr 1fr}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(circle at 15% 10%,#173654 0,transparent 35%),radial-gradient(circle at 85% 8%,#1e3150 0,transparent 40%),#07101a;color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--aqua);outline-offset:3px}button:disabled{opacity:.48;cursor:not-allowed}.wrap{max-width:1250px;margin:auto;padding:34px 24px 64px}.topline{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin:0 0 25px}.topline h1{font-size:clamp(23px,3vw,32px);margin:8px 0 7px;letter-spacing:.01em}.eyebrow{letter-spacing:.15em;font-weight:800;font-size:11px;text-transform:uppercase;color:var(--aqua)}.subtle{color:#91a9bf;line-height:1.65}.topline p{margin:0}.chip{font-size:11px;font-weight:750;border-radius:20px;border:1px solid #32604f;background:#123829;color:#a8f0d0;padding:8px 11px;white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(340px,414px) minmax(0,1fr);gap:27px;align-items:start}.phone-col{display:flex;flex-direction:column;gap:10px;align-items:center}.phone{width:100%;max-width:398px;background:#07131e;border:8px solid #202c39;border-radius:39px;box-shadow:0 22px 60px #0006,inset 0 0 0 2px #415264;overflow:hidden;position:relative}.phone-screen{position:relative;min-height:708px;height:738px;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(160deg,#0c1e2d,#07121c 45%,#091824)}.phone-status{height:34px;display:flex;align-items:center;justify-content:space-between;padding:6px 22px 0;font-size:12px;font-weight:700;color:#dce9f6}.phone-status span:last-child{letter-spacing:.1em}.phone-header{padding:11px 20px 12px;display:flex;align-items:center;gap:11px}.appicon{width:46px;height:46px;object-fit:cover;border-radius:13px;flex:none}.phone-header h2{font-size:19px;line-height:1.1;margin:0 0 4px}.version{font-size:10px;color:#83a1b5}.outline-tag{margin-left:auto;border:1px solid #2f536a;background:#132b3e;border-radius:20px;font-size:11px;padding:5px 9px;color:#9cdbff}.phone-tabs{display:flex;padding:0 16px;gap:3px;border-bottom:1px solid var(--line)}.tab-btn{flex:1;min-width:0;color:#93aac0;border:0;background:transparent;padding:13px 2px 12px;font-size:12px;font-weight:700;border-bottom:2px solid transparent}.tab-btn.active{color:#e9faff;border-color:var(--aqua)}.phone-body{overflow:auto;overscroll-behavior:contain;flex:1;padding:16px 17px 18px;scrollbar-width:thin;scrollbar-color:#33536b transparent}.pane{display:none}.pane.active{display:block}.phone-bottom{height:26px;display:flex;align-items:center;justify-content:center;border-top:1px solid #1c2b3d;flex:none}.home-line{width:104px;height:4px;background:#e6ebf0;border-radius:10px;opacity:.78}.tagline{display:flex;align-items:center;gap:7px;font-size:12px;color:#89b4cc;margin-bottom:12px}.dot{width:7px;height:7px;border-radius:50%;background:#708396;display:inline-block;flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 0 3px #58da9b15}.dot.warn{background:var(--orange)}.dot.off{background:var(--bad)}.section{background:linear-gradient(150deg,#152a3c,#112131);border:1px solid #294456;border-radius:20px;padding:16px;margin-bottom:13px}.section.emphasis{background:linear-gradient(140deg,#194060,#142b40 50%,#101e2a);border-color:#42657c}.row{display:flex;align-items:center;justify-content:space-between;gap:9px}.row-start{display:flex;align-items:center;gap:9px}.grow{flex:1;min-width:0}.label{font-size:12px;color:#a3baca}.hint{font-size:11px;color:#829bad;line-height:1.5}.kpi-large{font-size:46px;font-weight:780;letter-spacing:-2px;line-height:1.05;font-variant-numeric:tabular-nums}.unit{font-size:13px;color:#b3cadd;font-weight:600;letter-spacing:0}.soc-wrap{display:flex;align-items:center;gap:14px;padding:7px 0 10px}.soc-meter{height:110px;width:110px;position:relative;flex:none}.soc-meter svg{width:100%;height:100%;transform:rotate(-90deg)}.soc-meter circle{fill:none;stroke-width:9;stroke-linecap:round}.soc-meter .track{stroke:#314b62}.soc-meter .progress{stroke:var(--lime);transition:stroke-dasharray .45s}.soc-number{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:820}.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{background:#142b3f;border:1px solid #294359;padding:12px;border-radius:13px;min-width:0}.stat-val{font-weight:750;font-size:21px;margin-top:6px;font-variant-numeric:tabular-nums}.stat-val small{font-size:12px;color:#b2cbdc;font-weight:500;margin-left:3px}.btn{border:none;border-radius:12px;min-height:42px;padding:10px 14px;font-weight:750;font-size:13px;transition:background .15s}.btn.primary{background:linear-gradient(115deg,#4ccfcb,#70e0bd);color:#06232d}.btn.secondary{background:#1a374a;color:#d3e5f1;border:1px solid #34596e}.btn.danger{background:#3b252e;color:#ffaeb8;border:1px solid #714553}.btn.full{width:100%}.btn.small{min-height:34px;padding:7px 10px;font-size:11px}.btnset{display:flex;flex-wrap:wrap;gap:8px}.progressbar{height:6px;background:#203a4e;border-radius:10px;overflow:hidden;margin-top:8px}.progressbar>span{display:block;background:linear-gradient(90deg,#3aa6e2,#d4fb48);height:100%;width:53%;transition:width .3s}.status-msg{display:flex;gap:7px;align-items:center;color:#a9d2e9;font-size:11px}.pill{display:inline-block;padding:3px 8px;border-radius:9px;background:#173e36;color:#7ee7bb;font-size:10px;font-weight:750}.pill.off{background:#402c36;color:#f3a5b0}.big-speed{text-align:center;padding:7px 0 12px}.big-speed .digits{font-size:83px;font-weight:850;line-height:1;letter-spacing:-5px;font-variant-numeric:tabular-nums}.big-speed .speed-unit{font-size:13px;color:#aecbda}.speed-topline{display:flex;justify-content:space-between;align-items:center}.wave{height:82px;width:100%;display:block}.four-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.four-stats>div{background:#122b3d;border-radius:12px;padding:11px;border:1px solid #294357}.four-stats b{display:block;font-size:20px;margin-top:6px;font-variant-numeric:tabular-nums}.four-stats small{font-size:10px;font-weight:500;color:#99b3c6}.switchrow{display:flex;align-items:center;gap:10px;justify-content:space-between}.switch{position:relative;width:47px;height:28px;border-radius:40px;background:#345060;border:1px solid #456176;cursor:pointer;flex:none}.switch::after{content:"";position:absolute;width:20px;height:20px;background:#b4c5d0;border-radius:50%;top:3px;left:3px;transition:transform .2s,background .2s}.switch[aria-checked="true"]{background:#22646a;border-color:#42bfc7}.switch[aria-checked="true"]::after{background:#7ae8dc;transform:translateX(19px)}.device{padding:11px 0;border-bottom:1px solid #2a3f52;display:flex;justify-content:space-between;align-items:center;gap:8px}.device:last-child{border-bottom:0;padding-bottom:0}.icon-round{width:34px;height:34px;border:1px solid #385770;border-radius:11px;background:#1a3d50;display:grid;place-items:center;color:#a2def1;flex:none;font-size:16px}.device strong{font-size:13px}.device .hint{margin-top:4px}.muted{color:#92aabb}.logentry{padding:11px 0;border-bottom:1px solid #284256;display:flex;gap:9px;align-items:flex-start}.logentry:last-child{border:none}.logtime{font-size:10px;color:#7393a7;width:48px;flex:none;margin-top:2px}.logtype{font-size:10px;color:#64dcd6;border:1px solid #37656c;border-radius:7px;padding:2px 5px;margin-bottom:4px;display:inline-block}.logtext{font-size:12px;line-height:1.5;color:#b6ccdc;overflow-wrap:anywhere}.side{display:flex;flex-direction:column;gap:17px}.panel h3{font-size:16px;margin:0}.cellgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:18px}.cellgrid span{background:#123044;border-radius:5px;padding:6px 0;font-size:9px;text-align:center;color:#b9e1f0}.cellgrid b{display:block;color:#fff;font-size:9px;margin-top:3px}.panel{background:#122434;border:1px solid #294357;padding:19px;border-radius:22px}.panel-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.formline{margin-top:15px}.formline:first-of-type{margin-top:0}.formline label{display:flex;align-items:center;justify-content:space-between;color:#bad1df;font-size:12px;margin-bottom:7px}.formline output{font-weight:760;color:#f4fbff;font-size:15px}.formline input{accent-color:#62dbd3;width:100%;cursor:pointer}.guide{display:grid;grid-template-columns:1fr 1fr;gap:10px}.guide div{background:#132b3d;border:1px solid #2a455b;border-radius:13px;padding:12px}.guide b{font-size:12px}.guide p{color:#a4bdce;font-size:11px;line-height:1.55;margin:6px 0 0}.toast{position:absolute;bottom:44px;left:20px;right:20px;padding:10px 12px;border:1px solid #5a91a9;border-radius:13px;background:#22435a;color:#e5fcff;line-height:1.5;font-size:12px;text-align:center;opacity:0;transform:translateY(12px);pointer-events:none;transition:all .22s;z-index:8}.toast.show{opacity:1;transform:none}.footnote{color:#7998af;font-size:12px;margin-top:13px;line-height:1.65}.footnote a{color:#85d0e9}.screen-note{font-size:11px;color:#98b1c3;text-align:center;line-height:1.5}.tiny-info{font-size:10px;color:#abc7d7;line-height:1.4}.error-note{color:#ffaeab;font-size:11px;margin-top:8px;min-height:1.4em}.stat-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#9dbaca;font-size:11px;margin-top:10px}.badge{border-radius:8px;padding:5px 7px;background:#18354b;color:#8fdaf4;font-size:10px}.two-action{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hide{display:none!important}.small-svg{width:16px;height:16px;vertical-align:-3px}.buttons-row{display:flex;flex-wrap:wrap;gap:8px}.buttons-row .btn{flex:1}.powerbar{height:7px;border-radius:15px;background:#284a5e;overflow:hidden}.powerbar span{height:100%;display:block;background:linear-gradient(90deg,#3c99dc,#64e2d0,#d4fb48);width:50%}.cellgrid{margin-top:8px;gap:4px}.cellgrid span{padding:4px 0}
+@media(max-width:950px){.layout{grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:15px}.wrap{padding:22px 15px 50px}.guide{grid-template-columns:1fr}}
+@media(max-width:750px){.layout{display:flex;flex-direction:column;align-items:stretch;gap:22px}.phone-col{width:100%}.phone{max-width:420px}.topline{align-items:flex-start}.topline .chip{white-space:normal;text-align:center}.topline h1{font-size:25px}.wrap{padding:17px 12px 35px}.phone-screen{height:705px}.side{width:100%}}
+@media(max-width:430px){.topline{flex-direction:column}.phone{border-width:5px;border-radius:29px}.phone-screen{height:695px;min-height:690px}.guide{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
 /* Android WebView presentation mode: use the same four-tab UI without the desktop device frame. */
@@ -62,12 +61,6 @@ body.webview-mode .phone-header{background:#0c1e2d;align-items:center}
 #pane-overview>.overview-name{flex:0 0 auto}
 #pane-overview>.soc-card{flex:0 0 auto}
 #pane-overview>.overview-grid{flex:1 1 auto;min-height:0}
-#pane-overview>.overview-relay{flex:0 0 auto;min-height:0;display:flex;flex-direction:column;justify-content:space-between;padding:9px 11px;margin-top:6px}
-#pane-overview>.overview-relay .relay-head .ico{width:29px;height:29px}
-#pane-overview>.overview-relay .relay-name b{font-size:12px}
-#pane-overview>.overview-relay .relay-name .hint{font-size:9px;margin-top:2px}
-#pane-overview>.overview-relay .relay-foot{margin-top:5px;padding-top:5px}
-#pane-overview>#goto-gps{flex:0 0 auto;min-height:48px;margin-top:0}
 
 /* ===== 0.6.20 reference card redesign + ride trajectory map ===== */
 .phone-tabs{display:flex;align-items:stretch;gap:2px;padding:6px 8px calc(6px + max(env(safe-area-inset-bottom),var(--nav-bottom,0px)));border-top:0;border-bottom:0;background:rgba(7,18,28,.72);-webkit-backdrop-filter:blur(16px) saturate(112%);backdrop-filter:blur(16px) saturate(112%);flex:none;position:absolute;left:0;right:0;bottom:0;z-index:6;box-shadow:none}
@@ -151,7 +144,7 @@ body.webview-mode .phone-body{padding-bottom:12px}
 .overview-grid .info-value{margin-top:3px}
 .overview-grid .info-value b{font-size:18px}
 .ico-blue{background:linear-gradient(145deg,#2f7df6,#1b4fbd)}
-/* 总览单页：压缩信息卡与手环卡，并给底部标签栏留出安全区，避免最后一张卡被裁切。 */
+/* 总览单页：压缩信息卡，并给底部标签栏留出安全区，避免最后一张卡被裁切。 */
 #pane-overview{padding-bottom:calc(72px + max(env(safe-area-inset-bottom),var(--nav-bottom,0px)))}
 .overview-grid{grid-template-rows:repeat(5,minmax(68px,1fr));gap:5px}
 .overview-grid.compact-rows{grid-template-rows:none;grid-auto-rows:minmax(68px,80px);align-content:start}
@@ -162,23 +155,22 @@ body.webview-mode .phone-body{padding-bottom:12px}
 .overview-grid .info-value{margin-top:5px}
 .overview-grid .info-value b{font-size:18px}
 .overview-grid .info-value small{font-size:9px}
-#pane-overview>.overview-relay{padding:7px 10px;margin-top:5px;border-radius:10px}
 #pane-overview>.soc-card{min-height:84px;padding:5px 10px 6px;margin-top:4px}
-/* 未连接手环时隐藏手环卡片，增大速度电量卡片并将放大加宽的速度圆弧移至电量上方垂直居中，电池信息卡片保持原大小与间距。 */
-#pane-overview.no-watch>.soc-card{flex-direction:column;align-items:center;justify-content:center;min-height:170px;padding:8px 16px 9px;gap:5px}
-#pane-overview.no-watch .soc-arc-wrap{width:184px;height:90px;overflow:visible}
-#pane-overview.no-watch .soc-arc-wrap svg{width:184px;height:113px;margin-top:-19px}
-#pane-overview.no-watch .soc-arc-track,#pane-overview.no-watch .soc-arc-fill{stroke-width:9.5}
-#pane-overview.no-watch .soc-arc-text{bottom:3px;font-size:36px;letter-spacing:-1.6px}
-#pane-overview.no-watch .soc-arc-text small{font-size:10px;margin-top:2px}
-#pane-overview.no-watch .soc-main{width:100%;max-width:276px;flex:0 0 auto;align-items:center;gap:4px}
-#pane-overview.no-watch .soc-top{width:100%;justify-content:center;gap:8px}
-#pane-overview.no-watch .soc-eta{font-size:9.5px;padding:1.5px 7px}
-#pane-overview.no-watch .soc-ah{justify-content:center;font-size:17px}
-#pane-overview.no-watch .soc-pct{font-size:24px}
-#pane-overview.no-watch .soc-ah b{font-size:17px}
-#pane-overview.no-watch .soc-track{width:100%;height:5px}
-#pane-overview.no-watch .soc-meta{justify-content:center;gap:14px;font-size:10px}
+/* 增大速度电量卡片并将放大加宽的速度圆弧移至电量上方垂直居中，电池信息卡片保持原大小与间距。 */
+#pane-overview>.soc-card{flex-direction:column;align-items:center;justify-content:center;min-height:170px;padding:8px 16px 9px;gap:5px}
+#pane-overview .soc-arc-wrap{width:184px;height:90px;overflow:visible}
+#pane-overview .soc-arc-wrap svg{width:184px;height:113px;margin-top:-19px}
+#pane-overview .soc-arc-track,#pane-overview .soc-arc-fill{stroke-width:9.5}
+#pane-overview .soc-arc-text{bottom:3px;font-size:36px;letter-spacing:-1.6px}
+#pane-overview .soc-arc-text small{font-size:10px;margin-top:2px}
+#pane-overview .soc-main{width:100%;max-width:276px;flex:0 0 auto;align-items:center;gap:4px}
+#pane-overview .soc-top{width:100%;justify-content:center;gap:8px}
+#pane-overview .soc-eta{font-size:9.5px;padding:1.5px 7px}
+#pane-overview .soc-ah{justify-content:center;font-size:17px}
+#pane-overview .soc-pct{font-size:24px}
+#pane-overview .soc-ah b{font-size:17px}
+#pane-overview .soc-track{width:100%;height:5px}
+#pane-overview .soc-meta{justify-content:center;gap:14px;font-size:10px}
 
 .ico-teal{background:linear-gradient(145deg,#25c5c9,#128b9d)}
 .ico-purple{background:linear-gradient(145deg,#8b72f4,#5a43bd)}
@@ -193,15 +185,6 @@ body.webview-mode .phone-body{padding-bottom:12px}
 .mini-bar{height:3px;background:#203a4e;border-radius:3px;overflow:hidden;margin-top:6px}
 .mini-bar>i{display:block;height:100%;width:0;background:var(--lime);border-radius:3px}
 .wide-card{background:#101f2d;border:1px solid #273f52;border-radius:10px;margin-top:9px;padding:12px}
-.relay-head{display:flex;align-items:center;gap:9px}
-.relay-head .ico{width:34px;height:34px}
-.relay-name{min-width:0;flex:1}
-.relay-name b{display:block;font-size:13px;color:#e8f5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.relay-name .hint{margin-top:3px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.relay-head .pill{flex:none}
-.relay-foot{display:flex;align-items:center;gap:9px;margin-top:9px;padding-top:8px;border-top:1px solid #1f3547;font-size:9px;color:#7f9caf}
-.relay-foot #sample-seq{flex:none}
-.relay-foot #ack-status{flex:none}
 .link-btn{border:0;background:transparent;color:#63ddd8;font-size:10px;font-weight:750;padding:2px 0;margin-left:auto;flex:none}
 .proto-label{font-size:11px;color:#8ea9bb;letter-spacing:.06em;padding-top:2px}
 .proto-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:2px}
@@ -236,21 +219,6 @@ body.webview-mode .phone-body{padding-bottom:12px}
 .device-pop-sep{height:1px;background:#203647;margin:5px 8px}
 .device-add-ico{background:#122f40;border-style:dashed;font-size:14px}
 .device-pop-item .proto-chev{font-size:18px}
-/* 手环选择下拉小列表：从「连接手环」按钮那一行往下弹出，无模糊背景；行样式与「连接协议」列表一致 */
-.band-pop-item{width:100%;margin:1px 0;padding:9px 10px}
-.band-pop-item .grow{flex:1;min-width:0}
-.band-pop-item .proto-icon{width:36px;height:36px;font-size:15px}
-.band-pop-name{display:block;min-width:0;font-size:15px;font-weight:750;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.band-pop-tag{flex:none;font-size:10px;font-weight:700;line-height:1;padding:3px 6px;border-radius:999px;background:rgba(88,221,223,.12);border:1px solid rgba(88,221,223,.26);color:#8ad9df;white-space:nowrap}
-.band-pop-clear{color:#f39ca6}
-.band-pop-clear:active{background:rgba(250,115,128,.14)}
-.band-pop-clear-ico{background:rgba(250,115,128,.12);border-color:rgba(250,115,128,.28);color:#fa7380;font-size:16px}
-.band-pop-status{padding:10px 12px;color:#829eb2;font-size:12px;line-height:1.45}
-html[data-theme="light"] .band-pop-tag{background:#e8f6f4;border-color:#bfe2dc;color:#0a8582}
-html[data-theme="light"] .band-pop-clear{color:#c23b4b}
-html[data-theme="light"] .band-pop-clear:active{background:#fdecef}
-html[data-theme="light"] .band-pop-clear-ico{background:#fdecef;border-color:#f3c5cc;color:#c23b4b}
-html[data-theme="light"] .band-pop-status{color:#738b90}
 .proto-line{display:flex;align-items:center;gap:7px;font-size:10px;color:#8ea9bb;margin-top:6px}
 .xh-read-time{flex:none;white-space:nowrap;font-size:10px;font-variant-numeric:tabular-nums;color:#a8b1bb}
 .xh-read-time:empty{display:none}
@@ -393,8 +361,8 @@ html[data-theme="light"] .ride-mode button[aria-pressed="true"]{background:#087c
 .proto-row.proto-updated .proto-icon{animation:protoIconPop .52s cubic-bezier(.22,.82,.3,1)}
 .proto-device{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 2px}
 .proto-device .row-start{min-width:0}
-#pane-devices .proto-card .proto-device,#pane-devices .watch-card .device{padding-left:11px}
-#pane-devices .proto-card .proto-device .row-start,#pane-devices .watch-card .device .row-start{gap:11px}
+#pane-devices .proto-card .proto-device{padding-left:11px}
+#pane-devices .proto-card .proto-device .row-start{gap:11px}
 .proto-device strong{display:block;font-size:13px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .proto-device .hint{margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .proto-device .btn{flex:none;min-height:33px;padding:6px 9px;font-size:10px}
@@ -600,20 +568,11 @@ button.support-qr:active{transform:scale(.985);background:#eef7fb}
 .qr-viewer-body p{margin:0;font-size:11px;line-height:1.6;color:#8fa9bb;text-align:center}
 #pane-devices>.tagline{margin-bottom:6px}
 #pane-devices .section{margin-bottom:9px}
-#pane-devices .proto-card,#pane-devices .watch-card{padding:12px 13px 10px}
+#pane-devices .proto-card{padding:12px 13px 10px}
 #pane-devices .proto-row{margin:0 0 7px;padding:9px 10px}
 #pane-devices .proto-device{padding:0}
 #pane-devices #toggle-bms{margin-top:8px!important;min-height:38px}
 #pane-devices .proto-divider{margin:9px 0 2px}
-#pane-devices .watch-card .device{border-bottom:0;padding-top:0;padding-bottom:0}
-#pane-devices .watch-card .device .row-start,#pane-devices .watch-card .device .row-start>div:last-child{min-width:0;flex:1}
-#pane-devices .watch-card .device strong,#pane-devices .watch-card .device .hint{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#pane-devices .watch-card .section-head .pill{flex:none;white-space:nowrap}
-#pane-devices .watch-actions{display:flex;gap:8px;margin-top:8px}
-#pane-devices .watch-actions .btn{flex:1;min-width:0;min-height:38px;padding-inline:6px}
-#pane-devices #watch-auto-row{padding:10px 2px 2px}
-#pane-devices #watch-auto-row b{font-size:13px}
-#pane-devices #watch-auto-row .switch{flex-shrink:0}
 
 body .phone-screen{background:linear-gradient(160deg,#0c1e2d,#07121c 45%,#091824)}
 /* 自定义壁纸：全屏底层 + 磨砂玻璃层，内容与数据卡片浮在其上 */
@@ -707,9 +666,8 @@ html[data-theme="light"] .topline h1{color:#14282c}
 html[data-theme="light"] .eyebrow{color:#0a8582}
 html[data-theme="light"] .subtle,html[data-theme="light"] .footnote,html[data-theme="light"] .screen-note{color:#617b81}
 html[data-theme="light"] .chip{border-color:#bfe0d6;background:#e6f6f0;color:#0d7a54}
-html[data-theme="light"] .stage,html[data-theme="light"] .panel{background:#fff;border-color:#d7e3e0;box-shadow:var(--shadow-card)}
-html[data-theme="light"] .mini-explain,html[data-theme="light"] .guide p{color:#5f777d}
-html[data-theme="light"] .mini-explain strong{color:#1d373c}
+html[data-theme="light"] .panel{background:#fff;border-color:#d7e3e0;box-shadow:var(--shadow-card)}
+html[data-theme="light"] .guide p{color:#5f777d}
 html[data-theme="light"] .guide div{background:#f7fbfa;border-color:#dde8e5}
 html[data-theme="light"] .formline label{color:#3f5c62}
 html[data-theme="light"] .formline output{color:#152a2f}
@@ -741,8 +699,6 @@ html[data-theme="light"] .soc-meta b{color:#29484d}
 html[data-theme="light"] .info-label{color:#617c82}
 html[data-theme="light"] .info-value small{color:#7a9298}
 html[data-theme="light"] .info-value b{color:#173238}
-html[data-theme="light"] .relay-name b{color:#173238}
-html[data-theme="light"] .relay-foot{color:#6c858b}
 html[data-theme="light"] .link-btn{color:#0a8582}
 html[data-theme="light"] .proto-label{color:#557077}
 html[data-theme="light"] .proto-picker{color:#152a2f}
@@ -1541,90 +1497,6 @@ html[data-theme="light"] .rd-split-fill.partial{background:#e6ecef;color:#4a6369
 html[data-theme="light"] .rd-edit-form label{color:#4b666c}
 html[data-theme="light"] .rd-edit-form input{background:#f5f9f8;border-color:#cddcd8;color:#14282c}
 html.gps-landscape #ride-history-panel.history-panel,html.gps-landscape #ride-detail-panel.ride-detail-panel{display:none!important}
-
-/* ===== 胎压监测卡片与告警弹窗 ===== */
-:root{--tpms-brand:#58dddf;--tpms-brand-soft:rgba(88,221,223,.14);--tpms-bad:#fa7380;--tpms-bad-soft:rgba(250,115,128,.16);--tpms-ok:#58da9b;--tpms-panel:#132637;--tpms-panel-line:#284459;--tpms-text:#f1f7ff;--tpms-sub:#8aa6ba}
-html[data-theme="light"]{--tpms-brand:#1aa39a;--tpms-brand-soft:rgba(26,163,154,.12);--tpms-bad:#e04856;--tpms-bad-soft:rgba(224,72,86,.1);--tpms-ok:#087851;--tpms-panel:#f4f9f7;--tpms-panel-line:#dce9e5;--tpms-text:#14282c;--tpms-sub:#668186}
-#pane-devices .tpms-card{padding:10px 13px 13px;font-variant-numeric:tabular-nums;--dial-track:#29465b;--dial-ticks:#557488;--dial-start:#439bff;--dial-end:var(--aqua);--dial-panel:#0f2334;--dial-muted:#98b2c5}
-html[data-theme="light"] #pane-devices .tpms-card{--dial-track:#dcebe9;--dial-ticks:#95b7b6;--dial-start:#358bea;--dial-end:#0aab98;--dial-panel:#f4faf9;--dial-muted:#557178}
-.tpms-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
-.tpms-head .section-title{flex:none;display:block;margin:0 auto 0 0}
-.tpms-updated{text-align:right;color:var(--dial-muted);font-size:10px;font-weight:550}
-.tpms-updated:empty{display:none}
-.tpms-gear-btn{flex:none;width:34px;height:34px;border-radius:11px;border:1px solid var(--tpms-panel-line);background:var(--tpms-panel);color:var(--dial-muted);display:grid;place-items:center;padding:0;transition:transform .15s}
-.tpms-gear-btn:active{transform:scale(.93)}
-.tpms-gear-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.tpms-stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tpms-wheel{--wash:rgba(48,173,210,.11);min-width:0;border-radius:15px;border:1px solid var(--tpms-panel-line);background:radial-gradient(ellipse at 50% 48%,var(--wash),transparent 72%),var(--dial-panel);padding:10px 11px;display:flex;flex-direction:column;gap:8px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;transition:transform .16s ease,border-color .2s,box-shadow .2s;cursor:pointer}
-.tpms-wheel.alarm{--wash:var(--tpms-bad-soft);border-color:var(--bad)}
-.tpms-wheel.pressing,.tpms-wheel:focus-visible{border-color:var(--aqua);box-shadow:0 0 0 2px var(--tpms-brand-soft);outline:none}
-.tpms-wheel.pressing{transform:scale(.97)}
-.tpms-wheel-tag{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;line-height:18px;font-weight:800}
-.tpms-sn{font-size:10px;font-weight:600;color:var(--dial-muted);letter-spacing:.025em}
-.tpms-dial{width:100%;max-width:132px;position:relative;align-self:center}
-.tpms-dial>svg{display:block;width:100%;height:auto;fill:none}
-.tpms-track,.tpms-fill{stroke:var(--dial-track);stroke-width:8;stroke-linecap:round}
-.tpms-ticks{stroke:var(--dial-ticks);stroke-width:4;stroke-dasharray:.7 4.265}
-.tpms-fill{stroke:url(#tpms-gradient)}
-.tpms-tip{fill:#fff;stroke:var(--dial-end);stroke-width:3}
-.tpms-reading{position:absolute;inset:32% 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1}
-.tpms-val{font-weight:820;letter-spacing:-.04em;font-size:clamp(26px,8.4vw,33px)}
-.tpms-val.wide{font-size:clamp(21px,6.5vw,26px)}
-.tpms-unit{font-size:12px;color:var(--dial-muted);font-weight:650}
-.tpms-wheel.pressure-alert .tpms-fill,.tpms-wheel.pressure-alert .tpms-tip{stroke:var(--bad)}
-.tpms-wheel.pressure-alert .tpms-val,.tpms-temp.hot,.tpms-bat.low,.tpms-alert{color:var(--bad)}
-.tpms-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 7px;margin-inline:-5px;line-height:18px;white-space:nowrap}
-.tpms-temp,.tpms-bat{display:inline-flex;align-items:center;gap:3px;font-weight:700}
-.tpms-temp{font-size:12px}
-.tpms-temp svg,.tpms-bat svg{width:15px;height:15px;flex:none}
-.tpms-bat{color:var(--tpms-ok);font-size:11px}
-.tpms-bat::before{content:"";height:11px;width:1px;background:var(--tpms-panel-line);margin-right:4px}
-.tpms-alert{text-wrap:balance;font-size:11px;line-height:1.45;text-align:center;font-weight:750}
-.tpms-alert:empty,.tpms-wheel:not(.reading) .tpms-fill,.tpms-wheel:not(.reading) .tpms-tip,.tpms-wheel:not(.reading) .tpms-temp,.tpms-wheel:not(.reading) .tpms-bat::before{display:none}
-.tpms-wheel:not(.reading) .tpms-val,.tpms-bat.idle{color:var(--dial-muted)}
-.tpms-wheel.unbound .tpms-track{stroke-width:5;stroke-linecap:butt;stroke-dasharray:3 2.105}
-.tpms-wheel.unbound .tpms-unit,.tpms-wheel.unbound .tpms-val{display:none}
-.tpms-wheel.unbound .tpms-reading::before{content:"+";width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--tpms-brand-soft);color:var(--aqua);font-size:23px;font-weight:500}
-.tpms-wheel.unbound .tpms-bat{color:var(--aqua);font-size:12px}
-@media(max-width:380px){
- .tpms-meta{column-gap:5px}
- .tpms-bat::before{margin-right:2px}
- .tpms-temp,.tpms-bat{gap:2px;font-size:11px}
-}
-@media(max-width:365px){
- #pane-devices .tpms-card{padding:9px 10px 10px}
- .tpms-stage{gap:7px}
- .tpms-wheel{padding:9px 6px}
- .tpms-meta{margin-inline:-3px}
- .tpms-temp svg,.tpms-bat svg{width:13px;height:13px}
-}
-@media(max-width:340px){.tpms-temp,.tpms-bat{font-size:10px}}
-.tpms-modal-mask{position:absolute;inset:0;z-index:45;background:rgba(4,12,20,.62);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)}
-.tpms-modal-mask.show{display:flex}
-.tpms-modal{width:100%;max-width:320px;border-radius:20px;background:#132535;border:1px solid #2d4c63;padding:18px 16px 16px;box-shadow:0 18px 42px rgba(0,0,0,.45);color:var(--tpms-text)}
-html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box-shadow:0 16px 38px rgba(15,40,36,.18)}
-.tpms-modal-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.tpms-modal-icon{width:36px;height:36px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.tpms-modal-icon.alarm{background:var(--tpms-bad-soft);color:var(--tpms-bad)}
-.tpms-modal-icon.bind{background:var(--tpms-brand-soft);color:var(--tpms-brand)}
-.tpms-modal-title{font-size:16px;font-weight:800;line-height:1.25}
-.tpms-alarm-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px}
-.tpms-alarm-item{border-radius:12px;padding:10px 12px;background:var(--tpms-bad-soft);border:1px solid rgba(224,72,86,.28);display:flex;align-items:center;justify-content:space-between;gap:8px}
-.tpms-alarm-item b{font-size:13px;color:var(--tpms-bad);display:block}
-.tpms-alarm-item span{font-size:12px;color:var(--tpms-text);font-weight:700}
-.tpms-bind-spin{width:18px;height:18px;border:2.4px solid var(--tpms-brand-soft);border-top-color:var(--tpms-brand);border-radius:50%;animation:tpmsSpin .85s linear infinite}
-@keyframes tpmsSpin{to{transform:rotate(360deg)}}
-.tpms-bind-tip{font-size:12px;color:var(--tpms-sub);line-height:1.5;margin:4px 0 12px}
-.tpms-nearby-list{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;max-height:140px;overflow-y:auto}
-.tpms-nearby-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:11px;border:1px solid var(--tpms-panel-line);background:var(--tpms-panel);color:var(--tpms-text);font-size:12px;font-weight:700;text-align:left}
-.tpms-nearby-item small{font-size:11px;font-weight:600;color:var(--tpms-sub)}
-.tpms-sheet-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.tpms-field{display:flex;flex-direction:column;gap:5px}
-.tpms-field label{font-size:12px;font-weight:700;color:var(--tpms-sub)}
-.tpms-field input{height:38px;border-radius:11px;border:1px solid var(--tpms-panel-line);background:var(--tpms-panel);color:var(--tpms-text);padding:0 10px;font-size:14px;font-weight:700}
-.tpms-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:3px;border-radius:12px;background:var(--tpms-panel);border:1px solid var(--tpms-panel-line)}
-.tpms-seg button{border:0;border-radius:9px;height:32px;background:transparent;color:var(--tpms-sub);font-weight:750;font-size:13px}
-.tpms-seg button.active{background:var(--tpms-brand);color:#ffffff}
 #about-subscription{display:none!important}#land-sheet-trial-pill{display:none!important}.land-style-opt .pro-tag{display:none!important}#land-trial-modal{display:none!important}.land-trial-badge{display:none!important}</style>
 </head>
 <body>
@@ -1675,7 +1547,6 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
           <button type="button" class="info-card metric-add-card hide" id="overview-metric-add" data-metric-add="overview" aria-label="恢复已隐藏指标"><span class="metric-add-ico" aria-hidden="true">＋</span></button>
         </div>
 
-        <div class="overview-relay wide-card hide" id="overview-relay-card" aria-hidden="true"></div>
       </section>
       <section class="pane" id="pane-battery">
         <div class="proto-label" id="battery-protocol-label">BMS 协议</div>
@@ -1937,61 +1808,6 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
         </div>
         <button type="button" id="toggle-bms" class="btn secondary full" style="margin-top:10px">连接 BMS</button>
        </div>
-       <div class="section tpms-card" id="tpms-card">
-        <div class="tpms-head">
-         <div class="section-title">胎压监测</div>
-         <span class="tpms-updated" id="tpms-updated"></span>
-         <button type="button" class="tpms-gear-btn" id="tpms-settings-btn" aria-label="胎压设置">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-         </button>
-        </div>
-        <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-         <defs>
-          <linearGradient id="tpms-gradient"><stop stop-color="var(--dial-start)"/><stop offset=".62" stop-color="var(--dial-end)"/></linearGradient>
-          <path id="tpms-arc" pathLength="100" d="M11.91 80.49 A56 56 0 1 1 120.09 80.49"/>
-          <g id="tpms-thermometer" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-           <path d="M14 13a5 5 0 1 1-6 0V5a3 3 0 1 1 6 0zM11 10v7M18 5h2M18 9h1"/>
-           <circle cx="11" cy="17" r="1"/>
-          </g>
-         </defs>
-        </svg>
-        <div class="tpms-stage">
-         <div class="tpms-wheel unbound" id="tpms-front" role="button" tabindex="0" aria-label="前轮胎压，长按自动绑定">
-          <div class="tpms-wheel-tag">前轮<span class="tpms-sn" id="tpms-f-sn">未绑定</span></div>
-          <div class="tpms-dial">
-           <svg viewBox="0 0 132 88" aria-hidden="true">
-            <use href="#tpms-arc" class="tpms-track"/>
-            <use href="#tpms-arc" class="tpms-ticks" transform="translate(66 66) scale(.82) translate(-66 -66)"/>
-            <use href="#tpms-arc" class="tpms-fill" id="tpms-f-fill"/>
-            <circle class="tpms-tip" id="tpms-f-tip" cx="11.91" cy="80.49" r="5"/>
-           </svg>
-           <div class="tpms-reading"><span class="tpms-val" id="tpms-f-val">--</span><span class="tpms-unit" id="tpms-f-unit">bar</span></div>
-          </div>
-          <div class="tpms-meta">
-           <span class="tpms-temp" id="tpms-f-temp"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tpms-thermometer"/></svg><span id="tpms-f-degrees">--°C</span></span>
-           <span class="tpms-bat idle" id="tpms-f-bat">长按绑定</span>
-          </div>
-          <div class="tpms-alert" id="tpms-f-alert"></div>
-         </div>
-         <div class="tpms-wheel unbound" id="tpms-rear" role="button" tabindex="0" aria-label="后轮胎压，长按自动绑定">
-          <div class="tpms-wheel-tag">后轮<span class="tpms-sn" id="tpms-r-sn">未绑定</span></div>
-          <div class="tpms-dial">
-           <svg viewBox="0 0 132 88" aria-hidden="true">
-            <use href="#tpms-arc" class="tpms-track"/>
-            <use href="#tpms-arc" class="tpms-ticks" transform="translate(66 66) scale(.82) translate(-66 -66)"/>
-            <use href="#tpms-arc" class="tpms-fill" id="tpms-r-fill"/>
-            <circle class="tpms-tip" id="tpms-r-tip" cx="11.91" cy="80.49" r="5"/>
-           </svg>
-           <div class="tpms-reading"><span class="tpms-val" id="tpms-r-val">--</span><span class="tpms-unit" id="tpms-r-unit">bar</span></div>
-          </div>
-          <div class="tpms-meta">
-           <span class="tpms-temp" id="tpms-r-temp"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tpms-thermometer"/></svg><span id="tpms-r-degrees">--°C</span></span>
-           <span class="tpms-bat idle" id="tpms-r-bat">长按绑定</span>
-          </div>
-          <div class="tpms-alert" id="tpms-r-alert"></div>
-         </div>
-        </div>
-       </div>
       </section>
       <section class="pane" id="pane-logs">
        <div class="settings-card member-entry-card" id="about-subscription" role="button" tabindex="0" aria-label="打开会员中心">
@@ -2063,7 +1879,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
          <p class="diag-note">云端：<strong id="diag-cloud">尚未拉取</strong></p>
          <div class="diag-actions"><button type="button" class="btn secondary small" id="diag-copy">复制诊断</button><button type="button" class="btn secondary small" id="diag-clear">清空</button></div>
          <button type="button" class="btn secondary full" id="send-sample" style="margin-top:7px;min-height:36px;font-size:12px">协议诊断与原始采集</button>
-         <p class="hint" id="diagnostic-hint" style="margin:7px 2px 0">查看连接、收数、解析、手表授权、发送和回执；可导出诊断日志，并对除小哈 XH 外的全部本地协议做原始采集。</p>
+         <p class="hint" id="diagnostic-hint" style="margin:7px 2px 0">查看连接、收数、解析、发送和回执；可导出诊断日志，并对除小哈 XH 外的全部本地协议做原始采集。</p>
          <div class="diag-log-sep" aria-hidden="true"></div>
          <div class="diag-sub-title">运行日志</div>
          <div class="service-status-card" id="bridge-service-card"><div class="label">桥接服务状态</div><div id="service-text">后台桥接模拟运行中</div></div>
@@ -2355,36 +2171,13 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
       </div>
      </div>
     </div>
-    <div class="tpms-modal-mask" id="tpms-alarm-modal" role="alertdialog" aria-modal="true" aria-labelledby="tpms-alarm-title">
-     <div class="tpms-modal">
-      <div class="tpms-modal-head">
-       <div class="tpms-modal-icon alarm">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-       </div>
-       <div class="tpms-modal-title" id="tpms-alarm-title">胎压异常告警</div>
-      </div>
-      <div class="tpms-alarm-list" id="tpms-alarm-list"></div>
-      <button type="button" class="btn primary full" id="tpms-alarm-ok">我知道了</button>
-     </div>
-    </div>
-    <div class="tpms-modal-mask" id="tpms-bind-modal" role="dialog" aria-modal="true" aria-labelledby="tpms-bind-title">
-     <div class="tpms-modal">
-      <div class="tpms-modal-head">
-       <div class="tpms-modal-icon bind"><span class="tpms-bind-spin"></span></div>
-       <div class="tpms-modal-title" id="tpms-bind-title">正在连接前轮传感器</div>
-      </div>
-      <div class="tpms-bind-tip" id="tpms-bind-tip">请将传感器旋紧气门嘴或轻放气以触发广播，检测到有效气压后将自动绑定。</div>
-      <div class="tpms-nearby-list" id="tpms-nearby-list"></div>
-      <button type="button" class="btn secondary full" id="tpms-bind-cancel">取消绑定</button>
-     </div>
-    </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
    </div>
    <div class="screen-note">上方为 Android 手机交互原型，不是对原 APK 原生界面的逐像素还原。</div>
   </div>
   <aside class="side">
-   <section class="panel"><div class="panel-title"><div><div class="eyebrow">SIMULATION PANEL</div><h3 style="margin-top:5px">实机数据仿真控制台</h3></div><span class="badge">本地模拟</span></div><div class="formline"><label for="speed-range">模拟车辆速度 <output id="speed-output">32 km/h</output></label><input type="range" id="speed-range" min="0" max="100" step="1" value="32"></div><div class="formline"><label for="accuracy-range">GPS 定位精度 <output id="accuracy-output">9 m</output></label><input type="range" id="accuracy-range" min="2" max="70" step="1" value="9"></div><div class="buttons-row" style="margin-top:16px"><button type="button" class="btn secondary" id="gps-loss">模拟 GPS 丢失</button><button type="button" class="btn secondary" id="gps-recover">恢复 GPS 信号</button></div><div class="status-msg" style="margin-top:16px"><span class="dot" id="relay-dot"></span><span id="runtime">已就绪，等待启动 GPS</span></div><p class="hint" style="margin:8px 0 0">定位精度超过 35 m 时，手环不会采用速度；超过 3.5 s 未收到有效数据则显示“--”。</p></section>
-   <section class="panel"><div class="panel-title"><h3>功能体验路线</h3><span class="badge">推荐顺序</span></div><div class="guide"><div><b>① 授权 GPS</b><p>打开手机“行车 GPS”，允许定位并启用联动。</p></div><div><b>② 开始骑行</b><p>手环切到页面 0，点击“开始骑行”观察实时速度。</p></div><div><b>③ 模拟行驶</b><p>调节车速，或点“模拟行驶 +1 km”查看续航计算。</p></div><div><b>④ 测试异常</b><p>切换到页面 1/2、断开设备、调差精度或丢失 GPS。</p></div></div></section>
+   <section class="panel"><div class="panel-title"><div><div class="eyebrow">SIMULATION PANEL</div><h3 style="margin-top:5px">实机数据仿真控制台</h3></div><span class="badge">本地模拟</span></div><div class="formline"><label for="speed-range">模拟车辆速度 <output id="speed-output">32 km/h</output></label><input type="range" id="speed-range" min="0" max="100" step="1" value="32"></div><div class="formline"><label for="accuracy-range">GPS 定位精度 <output id="accuracy-output">9 m</output></label><input type="range" id="accuracy-range" min="2" max="70" step="1" value="9"></div><div class="buttons-row" style="margin-top:16px"><button type="button" class="btn secondary" id="gps-loss">模拟 GPS 丢失</button><button type="button" class="btn secondary" id="gps-recover">恢复 GPS 信号</button></div><div class="status-msg" style="margin-top:16px"><span class="dot" id="relay-dot"></span><span id="runtime">已就绪，等待启动 GPS</span></div><p class="hint" style="margin:8px 0 0">定位精度超过 35 m 时，本机不会采用速度；超过 3.5 s 未收到有效数据则显示“--”。</p></section>
+   <section class="panel"><div class="panel-title"><h3>功能体验路线</h3><span class="badge">推荐顺序</span></div><div class="guide"><div><b>① 授权 GPS</b><p>打开手机“行车 GPS”，允许定位并启用联动。</p></div><div><b>② 开始骑行</b><p>点击“开始骑行”观察实时速度。</p></div><div><b>③ 模拟行驶</b><p>调节车速，或点“模拟行驶 +1 km”查看续航计算。</p></div><div><b>④ 测试异常</b><p>断开设备、调差精度或丢失 GPS。</p></div></div></section>
   </aside>
  </div>
  <p class="footnote">本机实时数据 · 续航仅供参考，数据失效时隐藏。</p>
@@ -2426,7 +2219,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
    catch(e){return 'Ah/km';}
   }
  if(nativeMode){document.documentElement.classList.add('webview-mode');document.body.classList.add('webview-mode');}
-  const state={tab:'overview',bms:!nativeMode,bmsRetained:false,bmsRetainedAt:0,autoEnabled:!nativeMode,watch:!nativeMode,selectedBmsId:nativeMode?'':'AA:BB:CC:11:22:33',selectedBmsName:nativeMode?'':'JK-PB2A16S',savedDevices:nativeMode?[]:[{id:'AA:BB:CC:11:22:33',address:'AA:BB:CC:11:22:33',name:'JK-PB2A16S',protocol:'jk',channel:'ffe1',connected:true},{id:'DD:EE:FF:44:55:66',address:'DD:EE:FF:44:55:66',name:'ANT-24S-381',protocol:'ant',channel:'ffe1',connected:true}],protocolChoice:'jk',channel:'ffe1',metricOrder:[],diag:{},diagBase:null,lastValidAt:0,appVersion:'1.0.7',wallpaper:'',batteryTemperatureMode:'single_reported',batteryC:null,mosC:null,balanceC:null,cycles:null,protectionLabels:[],warningLabels:[],powerW:null,bmsVendor:nativeMode?'':'JK',bmsProtocol:nativeMode?'':'jk02_32s_v20',cellCount:nativeMode?null:16,selectedWatchName:nativeMode?'':'手表',watchSelected:!nativeMode,watchAutoLaunch:false,watchDashboardBusy:false,watchDashboardState:'',watchPage:0,exited:false,permission:false,gpsOn:false,signal:true,ride:false,target:32,speed:0,accuracy:9,tripKm:0,energyWh:0,avgWhPerKm:null,avgEnergyUnit:savedAvgEnergyUnit(),rangeKm:null,socPct:nativeMode?null:53,cellDelta:0.012,cells:[],temperatures:[],temperatureValid:[],soh:null,protectionBits:null,warningBits:null,chargeMos:null,dischargeMos:null,equilibrium:null,maxSpeed:0,avgSpeed:null,maxPower:0,avgPower:null,rideSeconds:0,remainingAh:nativeMode?0:26.5,capacityAh:nativeMode?0:50,voltage:nativeMode?0:72.5,current:nativeMode?0:-12.2,lastGps:0,lastSample:0,seq:14,gpsSeq:0,logs:[],gpsState:'disabled'};
+  const state={tab:'overview',bms:!nativeMode,bmsRetained:false,bmsRetainedAt:0,autoEnabled:!nativeMode,selectedBmsId:nativeMode?'':'AA:BB:CC:11:22:33',selectedBmsName:nativeMode?'':'JK-PB2A16S',savedDevices:nativeMode?[]:[{id:'AA:BB:CC:11:22:33',address:'AA:BB:CC:11:22:33',name:'JK-PB2A16S',protocol:'jk',channel:'ffe1',connected:true},{id:'DD:EE:FF:44:55:66',address:'DD:EE:FF:44:55:66',name:'ANT-24S-381',protocol:'ant',channel:'ffe1',connected:true}],protocolChoice:'jk',channel:'ffe1',metricOrder:[],diag:{},diagBase:null,lastValidAt:0,appVersion:'1.0.7',wallpaper:'',batteryTemperatureMode:'single_reported',batteryC:null,mosC:null,balanceC:null,cycles:null,protectionLabels:[],warningLabels:[],powerW:null,bmsVendor:nativeMode?'':'JK',bmsProtocol:nativeMode?'':'jk02_32s_v20',cellCount:nativeMode?null:16,permission:false,gpsOn:false,signal:true,ride:false,target:32,speed:0,accuracy:9,tripKm:0,energyWh:0,avgWhPerKm:null,avgEnergyUnit:savedAvgEnergyUnit(),rangeKm:null,socPct:nativeMode?null:53,cellDelta:0.012,cells:[],temperatures:[],temperatureValid:[],soh:null,protectionBits:null,warningBits:null,chargeMos:null,dischargeMos:null,equilibrium:null,maxSpeed:0,avgSpeed:null,maxPower:0,avgPower:null,rideSeconds:0,remainingAh:nativeMode?0:26.5,capacityAh:nativeMode?0:50,voltage:nativeMode?0:72.5,current:nativeMode?0:-12.2,lastGps:0,lastSample:0,seq:14,gpsSeq:0,logs:[],gpsState:'disabled'};
  // ===== 1.0.1 UI theme: follow system / light / dark =====
  const THEME_KEY='bms_ui_theme_v1',THEME_MODES=['system','light','dark'],THEME_LABELS={system:'跟随系统',light:'浅色',dark:'深色'};
  function readStoredTheme(){try{const v=localStorage.getItem(THEME_KEY);return THEME_MODES.includes(v)?v:'system';}catch(e){return 'system';}}
@@ -2675,9 +2468,11 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   if(typeof syncBackIntercept==='function')syncBackIntercept();
  }
  function shortMac(addr){const s=String(addr||'').trim().toUpperCase();return s.length>8?s.slice(-8):s;}
- let devicePopCloseTimer=0,devicePopPicking=false,pendingBattery=null;
+ let devicePopCloseTimer=0,devicePopPicking=false,pendingBattery=null,devicePopAnchorEl=null;
+ let scanActive=false,scanClosed=false,scanDevices=[];
  function renderDevicePop(){
   const list=$('device-pop-list');if(!list)return;
+  if(scanActive||scanDevices.length){list.innerHTML=scanRowsHTML();return;}
   const devices=Array.isArray(state.savedDevices)?state.savedDevices:[];
   const activeId=state.selectedBmsId||'';
   const rows=devices.map(dev=>{
@@ -2717,8 +2512,10 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   card.style.transformOrigin=arrowX+'px 0';
   if(list)list.style.maxHeight=maxH+'px';
  }
- function positionDevicePop(){positionPopCard($('device-pop-card'),$('device-pop-list'),$('battery-device-picker'));}
+ function positionDevicePop(){positionPopCard($('device-pop-card'),$('device-pop-list'),devicePopAnchorEl||$('battery-device-picker'));}
  function closeDevicePop(immediate){
+  if(scanActive){scanDevices=[];if(nativeMode)nativeAction('ble_scan_stop');}
+  scanActive=false;scanClosed=true;devicePopAnchorEl=null;
   const pop=$('device-pop'),picker=$('battery-device-picker');
   if(picker)picker.setAttribute('aria-expanded','false');
   devicePopPicking=false;
@@ -2729,9 +2526,9 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   if(immediate){finish();return;}
   devicePopCloseTimer=setTimeout(finish,170);
  }
- function openDevicePop(){
+ function openDevicePop(force){
   const pop=$('device-pop'),picker=$('battery-device-picker');if(!pop)return;
-  if(pop.classList.contains('show')){closeDevicePop();return;}
+  if(pop.classList.contains('show')&&!force){closeDevicePop();return;}
   clearTimeout(devicePopCloseTimer);devicePopPicking=false;
   renderDevicePop();
   pop.classList.remove('in');pop.classList.add('show');pop.setAttribute('aria-hidden','false');
@@ -2742,51 +2539,43 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(reveal);else reveal();
   setTimeout(reveal,50);
  }
- let bandPopCloseTimer=0,bandPopBusy=false,bandPopAnchor=null;
- state.bandNodes=[];state.bandSelectedId='';
- function renderBandPop(){
-  const list=$('band-pop-list');if(!list)return;
-  const nodes=Array.isArray(state.bandNodes)?state.bandNodes:[];
-  const rows=nodes.map(n=>{
-   const active=!!state.bandSelectedId&&n.id===state.bandSelectedId;
-   const tag=n.tag?'<span class="band-pop-tag">'+escapeHTML(n.tag)+'</span>':'';
-   return '<button type="button" class="sheet-item band-pop-item'+(active?' active':'')+'" data-band-id="'+escapeHTML(n.id)+'" role="menuitemradio" aria-checked="'+(active?'true':'false')+'">'
-    +'<span class="proto-icon" aria-hidden="true">⌚</span>'
-    +'<span class="grow"><span class="band-pop-name">'+escapeHTML(n.name||'手表/手环')+'</span></span>'
-    +tag
-    +'<span class="sheet-check" aria-hidden="true">✓</span></button>';
-  }).join('');
-  const status=bandPopBusy?'<div class="band-pop-status">正在查找手表 / 手环…</div>':(nodes.length?'':'<div class="band-pop-status">未发现设备，请先配对蓝牙手表或连接小米运动健康</div>');
-  const clear=state.watchSelected?((rows||status?'<div class="device-pop-sep"></div>':'')
-   +'<button type="button" class="sheet-item band-pop-item band-pop-clear" data-band-act="clear" role="menuitem">'
-   +'<span class="proto-icon band-pop-clear-ico" aria-hidden="true">×</span>'
-   +'<span class="grow"><span class="band-pop-name">取消当前设备</span></span></button>'):'';
-  list.innerHTML=rows+status+clear;
+ // 扫描设备：复用 .device-pop 弹层，边扫边追加设备行
+ function scanRowsHTML(){
+  const rows=(scanDevices||[]).map(n=>'<button type="button" class="device-pop-item" data-scan-id="'+escapeHTML(n.id)+'" data-scan-name="'+escapeHTML(n.name||'')+'" role="menuitem">'
+   +'<span class="proto-icon">BLE</span>'
+   +'<span class="grow"><b class="device-pop-title"><span class="device-pop-name">'+escapeHTML(n.name||'未命名设备')+'</span></b><small>'+escapeHTML(n.id)+(Number.isFinite(+n.rssi)?' · '+n.rssi+' dBm':'')+'</small></span>'
+   +'<span class="proto-chev">›</span></button>').join('');
+  const status=scanActive?'<div class="hint" style="padding:9px 10px">正在扫描…</div>':'';
+  const stop=scanActive?('<div class="device-pop-sep"></div>'
+   +'<button type="button" class="device-pop-item" data-scan-act="stop" role="menuitem">'
+   +'<span class="proto-icon device-add-ico">×</span>'
+   +'<span class="grow"><b class="device-pop-title">停止扫描</b></span></button>'):'';
+  return rows+status+stop;
  }
- function closeBandPop(immediate){
-  const pop=$('band-pop');bandPopBusy=false;
-  if(bandPopAnchor)bandPopAnchor.setAttribute('aria-expanded','false');
-  if(!pop||!pop.classList.contains('show'))return;
-  clearTimeout(bandPopCloseTimer);pop.classList.remove('in');
-  const finish=()=>{pop.classList.remove('show');pop.setAttribute('aria-hidden','true');};
-  if(immediate){finish();return;}
-  bandPopCloseTimer=setTimeout(finish,170);
+ function stopBleScan(keepRows){
+  scanActive=false;scanClosed=true;
+  if(nativeMode)nativeAction('ble_scan_stop');
+  if(!keepRows)scanDevices=[];
+  renderDevicePop();
  }
- function openBandPop(anchor){
-  const pop=$('band-pop');if(!pop)return;
-  if(pop.classList.contains('show')){closeBandPop();return;}
-  clearTimeout(bandPopCloseTimer);
-  bandPopAnchor=anchor||$('device-bms-pill');
-  renderBandPop();
-  pop.classList.remove('in');pop.classList.add('show');pop.setAttribute('aria-hidden','false');
-  if(bandPopAnchor)bandPopAnchor.setAttribute('aria-expanded','true');
-  positionPopCard($('band-pop-card'),$('band-pop-list'),bandPopAnchor);
-  const card=$('band-pop-card');if(card)void card.offsetWidth;
-  const reveal=()=>{if(pop.classList.contains('show'))pop.classList.add('in');};
-  if(typeof requestAnimationFrame==='function')requestAnimationFrame(reveal);else reveal();
-  setTimeout(reveal,50);
-  if(nativeMode){bandPopBusy=true;renderBandPop();}
-  else{state.bandNodes=[{id:'demo-band',name:state.selectedWatchName||'手表'}];state.bandSelectedId=state.watchSelected?'demo-band':'';bandPopBusy=false;renderBandPop();}
+ function startDeviceScan(){
+  scanDevices=[];scanActive=true;scanClosed=false;
+  devicePopAnchorEl=$('select-bms')||null;
+  openDevicePop(true);
+  renderDevicePop();
+  if(nativeMode){
+   if(!nativeAction('select_bms')){scanActive=false;renderDevicePop();toast('当前环境无法扫描蓝牙设备');}
+   return;
+  }
+  scanDevices=[{id:'AA:BB:CC:11:22:33',name:'JK-PB2A16S',rssi:-58},{id:'DD:EE:FF:44:55:66',name:'ANT-24S-381',rssi:-71}];
+  scanActive=false;
+  renderDevicePop();
+  toast('演示模式：已列出示例设备');
+ }
+ function finishDeviceScan(){
+  scanActive=false;
+  if(!scanDevices.length)toast('没有发现附近的设备，请确认蓝牙已开启且已授权');
+  renderDevicePop();
  }
  function pulseProtocolRow(){
   const row=$('open-protocol');if(!row)return;
@@ -3416,7 +3205,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  function setTab(tab){
   if(!tabs.includes(tab)||tab===state.tab)return;
   if(document.documentElement&&document.documentElement.classList&&document.documentElement.classList.contains('gps-landscape')&&tab!=='gps')return;
-  closeDevicePop(true);closeBandPop(true);exitMetricEdit();
+  closeDevicePop(true);exitMetricEdit();
   pageAnimations.forEach(a=>a.cancel());pageAnimations=[];
   root.querySelectorAll('.pane').forEach(el=>el.classList.remove('leaving'));
   const oldTab=state.tab,from=$('pane-'+oldTab),to=$('pane-'+tab),direction=tabs.indexOf(tab)>tabs.indexOf(oldTab)?1:-1;
@@ -3435,15 +3224,13 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   }
   render();
  }
- function sendGpsControl(enabled){const payload={enabled:!!enabled,intervalMs:1000};if(nativeMode){nativeAction('set_gps_enabled',payload);}else{log('gps_control',JSON.stringify({v:1,type:'gps_control',...payload}));}}
- function gpsRequested(){if(nativeMode)return state.permission&&state.gpsOn&&state.ride;return state.permission&&state.gpsOn&&state.ride&&state.watch&&!state.exited&&state.watchPage===0}
+ function gpsRequested(){if(nativeMode)return state.permission&&state.gpsOn&&state.ride;return state.permission&&state.gpsOn&&state.ride}
  function stopGps(reason){if(state.gpsState==='active'||state.gpsState==='searching'||state.gpsState==='poor'){log('gps_status',reason||'disabled')};state.gpsState='disabled';state.speed=0}
  function reconcile(reason){const requested=gpsRequested();if(!requested){if(state.gpsState!=='disabled'){stopGps(reason||'disabled')}return}
  if(!state.signal){state.gpsState='lost';return}if(state.accuracy>35){state.gpsState='poor';return}state.gpsState='active'}
- function switchWatch(page){if(state.exited){toast('手环快应用已退出，请点击“重新打开”');return}const old=state.watchPage; if(page<0){state.exited=true;state.ride=false;state.speed=0;if(state.watch&&state.gpsOn)sendGpsControl(false);stopGps('watch_exited');log('system','手环页面 0 右滑退出');toast('模拟：手环快应用已退出');render();return;}const p=Math.min(2,Math.max(0,page));if(p===old)return;state.watchPage=p;log('ui','手环切换到页面 '+p+'（'+['行车仪表','电量主页','电芯状态'][p]+'）');if(state.watch&&state.gpsOn){sendGpsControl(p===0)}reconcile(p===0?'searching':'disabled');render()}
  function renderLogs(){const list=$('log-list');if(!list)return;if(state.logs.length===0){list.innerHTML='<p class="hint" style="padding:9px">暂无消息。操作连接、行车 GPS 或发送 BMS 数据即可生成日志。</p>';return}list.innerHTML=state.logs.map(e=>'<div class="logentry"><time class="logtime">'+escapeHTML(e.time)+'</time><div class="grow"><span class="logtype">'+escapeHTML(e.type)+'</span><div class="logtext">'+escapeHTML(e.message)+'</div></div></div>').join('')}
  function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
- function sendSample(){if(!state.bms){toast('请先连接 BMS（模拟）');return}state.seq++;const s={v:1,type:'sample',source:'bms',protocol:'jk02_32s_v20',seq:state.seq,socPct:Math.round(state.remainingAh/state.capacityAh*100),voltageV:+state.voltage.toFixed(1),currentA:state.current,remainingAh:+state.remainingAh.toFixed(2)};log('sample',JSON.stringify(s));if(state.watch){log('ack','手环 ACK · seq '+state.seq)}render()}
+ function sendSample(){if(!state.bms){toast('请先连接 BMS（模拟）');return}state.seq++;const s={v:1,type:'sample',source:'bms',protocol:'jk02_32s_v20',seq:state.seq,socPct:Math.round(state.remainingAh/state.capacityAh*100),voltageV:+state.voltage.toFixed(1),currentA:state.current,remainingAh:+state.remainingAh.toFixed(2)};log('sample',JSON.stringify(s));render()}
  function tick(){const now=Date.now();const elapsed=Math.max(0,(now-lastTick)/1000);const dt=Math.min(elapsed,1.8);lastTick=now;const requested=gpsRequested();
  if(state.ride)state.totalSeconds+=elapsed;
  if(requested && state.signal && state.accuracy<=35){state.gpsState='active';state.speed+=(state.target-state.speed)*Math.min(1,dt*.8);state.lastGps=now;state.gpsSeq++;
@@ -3451,7 +3238,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  if(state.bms){const dischargeA=Math.max(0,-state.current);const e=(state.voltage*dischargeA)*dt/3600;state.energyWh+=e;state.remainingAh=Math.max(0,state.remainingAh-(dischargeA*dt/3600));}
  if(state.gpsSeq%5===1){log('gps',JSON.stringify({v:1,type:'gps',source:'phone-gps',seq:state.gpsSeq,speedMps:+(state.speed/3.6).toFixed(2),accuracyM:state.accuracy}))}
  }else{state.speed=0;if(requested){state.gpsState=!state.signal?'lost':'poor'}else{state.gpsState='disabled'}}
- if(state.bms&&state.watch&&now-state.lastSample>5500){state.lastSample=now;sendSample()}render();}
+ if(state.bms&&now-state.lastSample>5500){state.lastSample=now;sendSample()}render();}
  function avg(){if(nativeMode)return state.avgWhPerKm;return Number.isFinite(state.avgWhPerKm)&&state.avgWhPerKm>0?state.avgWhPerKm:(state.tripKm>=1&&state.energyWh>0?state.energyWh/state.tripKm:null)}
   // Ah/km = (Wh/km) / voltageV; km/Ah = voltageV / (Wh/km).
   // In native mode the original service already supplies avgWhPerKm; never modify its GPS/BMS protocol.
@@ -3641,10 +3428,6 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   if($('overview-low-cell'))$('overview-low-cell').textContent=cellValue(cs,'min');
   if($('overview-avg-cell'))$('overview-avg-cell').textContent=cellValue(cs,'avg');
   if($('overview-mileage'))$('overview-mileage').textContent=fmt(state.tripKm,2);
-  const watchConnected=!!state.watch;
-  const overviewPane=$('pane-overview'),relayCard=$('overview-relay-card');
-  if(overviewPane)overviewPane.classList.toggle('no-watch',!watchConnected);
-  if(relayCard)relayCard.classList.toggle('hide',!watchConnected);
  }
  function renderBattery(){
   const hasBattery=state.bms||state.bmsRetained;
@@ -4947,15 +4730,29 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
    }
    return;
   }
-  if(ev.type==='band_nodes'){
-   state.bandNodes=Array.isArray(d.nodes)?d.nodes.filter(n=>n&&typeof n.id==='string'&&n.id).map(n=>({id:String(n.id),name:typeof n.name==='string'?n.name:'',kind:typeof n.kind==='string'?n.kind:'',tag:typeof n.tag==='string'?n.tag:''})):[];
-   if(typeof d.selectedId==='string')state.bandSelectedId=d.selectedId;
-   bandPopBusy=false;
-   const bandPop=$('band-pop');if(bandPop&&bandPop.classList.contains('show'))renderBandPop();
+  if(ev.type==='ble_scan_started'){
+   if(scanClosed)return;
+   scanActive=true;scanDevices=[];
+   const pop=$('device-pop');
+   if(pop&&pop.classList.contains('show'))renderDevicePop();
+   return;
+  }
+  if(ev.type==='ble_scan_result'){
+   if(scanClosed||!scanActive)return;
+   const scanId=String(d.id||'');
+   if(!scanId)return;
+   if(!scanDevices.some(x=>x.id===scanId))scanDevices.push({id:scanId,name:String(d.name||''),rssi:Number(d.rssi)});
+   const pop=$('device-pop');
+   if(pop&&pop.classList.contains('show'))renderDevicePop();
+   return;
+  }
+  if(ev.type==='ble_scan_done'){
+   if(scanClosed)return;
+   finishDeviceScan();
    return;
   }
   if(ev.type==='snapshot'||ev.type==='state'){
-   const b=d.bms||{},w=d.watch||{},g=d.gps||{},svc=d.service||{};
+   const b=d.bms||{},g=d.gps||{},svc=d.service||{};
    const selectedId=typeof b.selectedId==='string'?b.selectedId:state.selectedBmsId;
    // WebView 可能在点选后才收到排队中的上一块电池快照。原生未接受切换时允许下一轮刷新恢复。
    if(pendingBattery&&typeof b.selectedId==='string'){
@@ -4982,7 +4779,6 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
    state.capacityManual=b.capacityManual===true;
    state.manualRatedAh=Number.isFinite(+b.manualRatedAh)&&+b.manualRatedAh>0?+b.manualRatedAh:null;
    if(typeof svc.autoEnabled==='boolean')state.autoEnabled=svc.autoEnabled;else if(typeof svc.running==='boolean')state.autoEnabled=svc.running;
-   if(typeof w.connected==='boolean')state.watch=w.connected;
    if(Array.isArray(b.savedDevices))state.savedDevices=b.savedDevices.filter(x=>x&&typeof x.id==='string'&&x.id).map(x=>({id:String(x.id),address:typeof x.address==='string'?x.address:'',name:typeof x.name==='string'?x.name:'',protocol:typeof x.protocol==='string'?x.protocol:'',channel:typeof x.channel==='string'?x.channel:'',connected:!!x.connected,lastUsedAt:Number(x.lastUsedAt)||0,lastConnectedAt:Number(x.lastConnectedAt)||0}));
     state.selectedBmsName=typeof b.selectedName==='string'?b.selectedName:'';
     state.protocolChoice=typeof b.selectedProtocol==='string'?b.selectedProtocol:'';state.batteryTemperatureMode=b.batteryTemperatureMode||'single_reported';state.channel=typeof b.channel==='string'?b.channel:'ffe1';const tempValues=state.bms&&Array.isArray(b.temperaturesC)?b.temperaturesC.filter(v=>v!=null).map(Number).filter(v=>Number.isFinite(v)):[];const mosRaw=state.bms&&b.vendor==='XH'&&Array.isArray(b.temperaturesC)?b.temperaturesC[4]:null;state.batteryC=state.bms?(Number.isFinite(b.batteryC)?b.batteryC:(tempValues.length?Math.max(...tempValues):null)):null;state.mosC=state.bms?(Number.isFinite(b.mosC)?b.mosC:(Number.isFinite(mosRaw)?mosRaw:null)):null;state.balanceC=state.bms&&Number.isFinite(b.balanceC)?+b.balanceC:null;state.cycles=state.bms&&Number.isFinite(b.cycles)&&+b.cycles>0?Math.round(+b.cycles):null;state.powerW=state.bms&&Number.isFinite(b.powerW)?(state.meter?b.powerW:Math.abs(b.powerW)):null;
@@ -5003,23 +4799,13 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
      state.chargeMos=state.bms&&b.chargeMosState!=null?b.chargeMosState:null;
      state.dischargeMos=state.bms&&b.dischargeMosState!=null?b.dischargeMosState:null;
      state.equilibrium=state.bms&&b.equilibriumState!=null?b.equilibriumState:null;
-    state.selectedWatchName=typeof w.selectedName==='string'?w.selectedName:'';
-    state.watchSelected=w.selected===true;
-    state.watchAutoLaunch=w.autoLaunch===true;
     state.lowBatteryPhone=svc.lowBatteryPhone!==false;
-    state.lowBatteryWatch=svc.lowBatteryWatch===true;
     if(Number.isFinite(+svc.lowBatteryThreshold))state.lowBatteryThreshold=clampLowBatteryThreshold(svc.lowBatteryThreshold);
     state.lowBatteryAllowed=svc.lowBatteryAllowed!==false;
     state.tempAlertEnabled=svc.tempAlertEnabled!==false;
     if(Number.isFinite(+svc.tempAlertLimit))state.tempAlertLimit=+svc.tempAlertLimit;
     state.deltaAlertEnabled=svc.deltaAlertEnabled!==false;
     if(Number.isFinite(+svc.deltaAlertLimitMv))state.deltaAlertLimitMv=+svc.deltaAlertLimitMv;
-    state.watchDashboardBusy=w.dashboardBusy===true;
-    state.watchDashboardState=typeof w.dashboardState==='string'?w.dashboardState:'';
-    state.watchAckConfirmed=w.ackConfirmed===true;
-    state.watchBluetooth=w.bluetoothMode===true;
-    state.watchRelayState=typeof w.relayState==='string'?w.relayState:'';
-    if(!state.watchSelected)state.bandSelectedId='';
    if(Number.isFinite(b.socPct))state.socPct=+b.socPct;else if(batteryChanged||b.socPct===null)state.socPct=null;
    if(Number.isFinite(b.capacityAh))state.capacityAh=+b.capacityAh;else if(batteryChanged||b.capacityAh===null)state.capacityAh=0;
    if(Number.isFinite(b.voltageV))state.voltage=+b.voltageV;else if(batteryChanged||b.voltageV===null)state.voltage=0;
@@ -5056,14 +4842,11 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
    }
    applyRideStats(g);
    if(typeof g.state==='string')state.gpsState=g.state;
-   if(d.tpms&&typeof d.tpms==='object'&&typeof applyTpmsState==='function')applyTpmsState(d.tpms);
    if(state.autoRide){
     if(!state.ride){state.totalSeconds=state.rideSeconds=0;state.tripKm=0;state.energyWh=0;state.track=[];}
     if(!state.ride||!Array.isArray(state.track)||!state.track.length){state.lat=null;state.lng=null;}
    }
    captureRideDetailPoint();
-   if(typeof w.page==='number')state.watchPage=Math.max(0,Math.min(2,w.page));
-   if(typeof w.exited==='boolean')state.exited=w.exited;
     if(typeof svc.appVersion==='string'&&svc.appVersion){state.appVersion=svc.appVersion;if($('about-version'))$('about-version').textContent=svc.appVersion;if($('changelog-local-ver'))$('changelog-local-ver').textContent='当前 V'+svc.appVersion;if($('about-update-state')&&$('about-update-state').textContent.indexOf('发现新版本')<0)$('about-update-state').textContent='V'+svc.appVersion+' ›';}
    if(d.media&&typeof d.media==='object'){state.media={hasAccess:!!d.media.hasAccess,serviceReady:!!d.media.serviceReady,playing:!!d.media.playing,title:String(d.media.title||''),artist:String(d.media.artist||''),art:String(d.media.art||''),color:String(d.media.color||''),positionMs:+d.media.positionMs||0,durationMs:+d.media.durationMs||0,preferredPkg:String(d.media.preferredPkg||''),preferredName:String(d.media.preferredName||'')};}
    if(Array.isArray(d.logs)){state.logs=d.logs.slice(0,18).map(x=>({time:x.time||'',type:x.type||'event',message:x.message||''}));renderLogs();}
@@ -5096,7 +4879,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   }
   render();if(ev.type==='snapshot'&&d.gps&&!state.autoRide)$('gps-state').textContent=!d.gps.enabled?'GPS 已关闭':d.gps.signal?'GPS 已定位':'等待手机有效定位';
  };
- root.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));if($('goto-gps'))$('goto-gps').addEventListener('click',()=>setTab('gps'));
+ root.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
   // Reuse the existing “平均耗电” module as the tap target. No new button, popup, CSS, tab or page is added.
   const avgEnergyCard=$('avg-wh').parentElement;
   avgEnergyCard.setAttribute('role','button');
@@ -5116,14 +4899,14 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   nativeAction('set_auto_ride',{enabled:true});
  });
  $('permission-switch').addEventListener('click',()=>{if(nativeMode){nativeAction('request_gps_permission');return;}state.permission=!state.permission;if(!state.permission){state.ride=false;state.gpsOn=false;stopGps('permission_denied')}log('permission',state.permission?'用户已开启模拟位置授权':'用户已撤销模拟位置授权');render()});
- $('gps-switch').addEventListener('click',()=>{if(nativeMode){if(!state.permission){nativeAction('request_gps_permission');return;}nativeAction('set_gps_enabled',{enabled:!state.gpsOn,intervalMs:1000});return;}if(!state.permission){toast('请先打开“允许行车定位”');return}state.gpsOn=!state.gpsOn;if(state.watch)sendGpsControl(state.gpsOn&&state.watchPage===0&&!state.exited);reconcile();log('gps_status',state.gpsOn?'enabled':'disabled');render()});
+ $('gps-switch').addEventListener('click',()=>{if(nativeMode){if(!state.permission){nativeAction('request_gps_permission');return;}nativeAction('set_gps_enabled',{enabled:!state.gpsOn,intervalMs:1000});return;}if(!state.permission){toast('请先打开“允许行车定位”');return}state.gpsOn=!state.gpsOn;reconcile();log('gps_status',state.gpsOn?'enabled':'disabled');render()});
  function resetDemoTrip(){
   lastTick=Date.now();
   state.totalSeconds=state.rideSeconds=state.tripKm=state.energyWh=0;
   state.maxSpeed=state.maxPower=0;
   state.avgSpeed=state.avgPower=null;
  }
- $('ride-start').addEventListener('click',()=>{resetRideSession();if(nativeMode){nativeAction('start_trip');return;}if(!state.permission){toast('需要先授权模拟定位');return}if(!state.gpsOn){toast('请先启用 GPS 联动');return}if(!state.watch){toast('请先连接手环');return}if(state.exited){toast('请先在右侧重新打开手环快应用');return}if(state.watchPage!==0){toast('请先将手环切换至页面 0');return}resetDemoTrip();state.ride=true;state.lastGps=0;log('gps_status','searching');reconcile('searching');toast('已开始行车模拟 · GPS 1Hz');render()});
+ $('ride-start').addEventListener('click',()=>{resetRideSession();if(nativeMode){nativeAction('start_trip');return;}if(!state.permission){toast('需要先授权模拟定位');return}if(!state.gpsOn){toast('请先启用 GPS 联动');return}resetDemoTrip();state.ride=true;state.lastGps=0;log('gps_status','searching');reconcile('searching');toast('已开始行车模拟 · GPS 1Hz');render()});
  $('ride-stop').addEventListener('click',()=>{saveRideHistory();if(nativeMode){nativeAction('stop_trip',{saved:true});return;}state.ride=false;stopGps('disabled');log('trip','行程已结束');render()});
  $('fast-forward').addEventListener('click',()=>{if(!state.ride||!visibleGps()){toast('请先启动行程并确保 GPS 定位正常');return}const distance=1;state.tripKm+=distance;if(state.bms){const wh=state.voltage*state.current/Math.max(state.target,5)*distance;state.energyWh+=wh;state.remainingAh=Math.max(0,state.remainingAh-wh/state.voltage)}log('trip','模拟行驶 1 km · 已计算累计能耗');toast('已模拟行驶 +1 km');render()});
  $('reset-trip').addEventListener('click',()=>{resetRideSession();if(nativeMode){nativeAction('reset_trip');return;}resetDemoTrip();state.remainingAh=26.5;log('trip','行程与耗电统计已重置');render()});
@@ -5184,7 +4967,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  $('accuracy-range').addEventListener('input',e=>{state.accuracy=+e.target.value;$('accuracy-output').textContent=state.accuracy+' m';reconcile();render()});
  $('gps-loss').addEventListener('click',()=>{state.signal=false;reconcile();log('gps_status','searching · GPS 信号中断');toast('模拟 GPS 失联');render()});
  $('gps-recover').addEventListener('click',()=>{state.signal=true;reconcile();log('gps_status','GPS 信号恢复');render()});
- $('select-bms').addEventListener('click',()=>nativeAction('select_bms'));
+ $('select-bms').addEventListener('click',()=>startDeviceScan());
  if($('battery-device-picker'))$('battery-device-picker').addEventListener('click',openDevicePop);
  const batteryCapCard=$('battery-capacity-card');
  if(batteryCapCard){
@@ -5194,6 +4977,19 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  const devicePopBack=$('device-pop-backdrop'),devicePopList=$('device-pop-list');
  if(devicePopBack)devicePopBack.addEventListener('click',()=>closeDevicePop());
  if(devicePopList)devicePopList.addEventListener('click',e=>{
+  const scanStop=e.target.closest&&e.target.closest('[data-scan-act="stop"]');
+  if(scanStop){stopBleScan();return;}
+  const scanRow=e.target.closest&&e.target.closest('[data-scan-id]');
+  if(scanRow){
+   const sid=scanRow.getAttribute('data-scan-id')||'';
+   const sname=scanRow.getAttribute('data-scan-name')||'';
+   if(!sid)return;
+   scanActive=false;scanDevices=[];
+   closeDevicePop(true);
+   if(nativeMode)nativeAction('ble_pick',{id:sid,name:sname||'BMS'});
+   else toast('演示模式：已选择 '+(sname||sid));
+   return;
+  }
   const del=e.target.closest&&e.target.closest('[data-remove-device]');
   if(del){
    const id=del.dataset.removeDevice||'';
@@ -5205,9 +5001,7 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   }
   const act=e.target.closest&&e.target.closest('[data-device-act]');
   if(act&&act.dataset.deviceAct==='scan'){
-   closeDevicePop(true);
-   if(nativeMode)nativeAction('select_bms');
-   else toast('请在手机端扫描新设备');
+   startDeviceScan();
    return;
   }
   const btn=e.target.closest&&e.target.closest('[data-device-id]');
@@ -5245,31 +5039,6 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   };
   if(reduceMotion)commit();else setTimeout(commit,120);
  });
- const bandPopBack=$('band-pop-backdrop'),bandPopList=$('band-pop-list');
- if(bandPopBack)bandPopBack.addEventListener('click',()=>closeBandPop());
- if(bandPopList)bandPopList.addEventListener('click',e=>{
-  const clearBtn=e.target.closest&&e.target.closest('[data-band-act="clear"]');
-  if(clearBtn){
-   closeBandPop(true);
-   if(nativeMode)return;
-   else{state.watchSelected=false;state.selectedWatchName='';state.watch=false;state.bandSelectedId='';render();}
-   toast('已取消当前设备');
-   return;
-  }
-  const btn=e.target.closest&&e.target.closest('[data-band-id]');if(!btn)return;
-  const id=btn.dataset.bandId||'';
-  const n=(state.bandNodes||[]).find(x=>x.id===id);if(!n)return;
-  if(id===state.bandSelectedId&&state.watchSelected&&state.watch){closeBandPop();return;}
-  btn.classList.add('picked');
-  const reduceMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const commit=()=>{
-   closeBandPop(true);
-   if(nativeMode)return;
-   else{state.selectedWatchName=n.name||'手表/手环';state.watchSelected=true;}
-   toast('已选择 '+(n.name||'手表/手环'));
-  };
-  if(reduceMotion)commit();else setTimeout(commit,120);
- });
  $('open-protocol').addEventListener('click',openProtocolSheet);
  $('meter-settings').addEventListener('click',()=>{if(nativeMode)nativeAction('meter_settings');});
  setupMetricBoards();
@@ -5300,9 +5069,9 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
   themePop.addEventListener('keydown',e=>{const opts=Array.from(themePop.querySelectorAll('.theme-opt'));if(!opts.length)return;const at=opts.indexOf(document.activeElement);if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const next=(at+(e.key==='ArrowDown'?1:-1)+opts.length)%opts.length;opts[next].focus();}});
   const back=$('theme-pop-backdrop');if(back)back.addEventListener('click',closeThemePop);
  }
- document.addEventListener('keydown',e=>{const p=$('theme-pop');if(e.key==='Escape'&&p&&p.classList.contains('show')){e.preventDefault();closeThemePop();}const lbp=$('low-battery-pop');if(e.key==='Escape'&&lbp&&lbp.classList.contains('show')){e.preventDefault();closeLowBatteryPop(false);}const dp=$('device-pop');if(e.key==='Escape'&&dp&&dp.classList.contains('show')){e.preventDefault();closeDevicePop();}const bp=$('band-pop');if(e.key==='Escape'&&bp&&bp.classList.contains('show')){e.preventDefault();closeBandPop();}});
+ document.addEventListener('keydown',e=>{const p=$('theme-pop');if(e.key==='Escape'&&p&&p.classList.contains('show')){e.preventDefault();closeThemePop();}const lbp=$('low-battery-pop');if(e.key==='Escape'&&lbp&&lbp.classList.contains('show')){e.preventDefault();closeLowBatteryPop(false);}const dp=$('device-pop');if(e.key==='Escape'&&dp&&dp.classList.contains('show')){e.preventDefault();closeDevicePop();}});
  window.addEventListener('resize',()=>{const p=$('theme-pop');if(p&&p.classList.contains('show'))positionThemePop();const lbp=$('low-battery-pop');if(lbp&&lbp.classList.contains('show'))positionLowBatteryPop();const dp=$('device-pop');if(dp&&dp.classList.contains('show'))positionDevicePop();if(typeof syncLandscapeMode==='function')syncLandscapeMode();if(state.tab==='gps'){try{if(amap||tmap)resizeLiveMap();else if(typeof drawMapFrame==='function')drawMapFrame();}catch(e){}}});
- document.addEventListener('scroll',e=>{const p=$('theme-pop');if(p&&p.classList.contains('show'))closeThemePop();const lbp=$('low-battery-pop');if(lbp&&lbp.classList.contains('show')&&!(e&&e.target&&(e.target===$('low-battery-wheel')||(e.target.closest&&e.target.closest('#low-battery-pop-card')))))closeLowBatteryPop(true);const dp=$('device-pop');if(dp&&dp.classList.contains('show')&&!(e&&e.target&&(e.target===$('device-pop-list')||(e.target.closest&&e.target.closest('#device-pop-card')))))closeDevicePop(true);const bp=$('band-pop');if(bp&&bp.classList.contains('show')&&!(e&&e.target&&(e.target===$('band-pop-list')||(e.target.closest&&e.target.closest('#band-pop-card')))))closeBandPop(true);},true);
+ document.addEventListener('scroll',e=>{const p=$('theme-pop');if(p&&p.classList.contains('show'))closeThemePop();const lbp=$('low-battery-pop');if(lbp&&lbp.classList.contains('show')&&!(e&&e.target&&(e.target===$('low-battery-wheel')||(e.target.closest&&e.target.closest('#low-battery-pop-card')))))closeLowBatteryPop(true);const dp=$('device-pop');if(dp&&dp.classList.contains('show')&&!(e&&e.target&&(e.target===$('device-pop-list')||(e.target.closest&&e.target.closest('#device-pop-card')))))closeDevicePop(true);},true);
  const qrViewer=$('qr-viewer'),qrViewerImg=$('qr-viewer-img'),qrViewerTitle=$('qr-viewer-title');
  let qrHoldTimer=null,qrLastSave=0;
  function openQrViewer(which){
@@ -7170,240 +6939,8 @@ html[data-theme="light"] .tpms-modal{background:#ffffff;border-color:#d8e6e2;box
  if(landMusicInfo)landMusicInfo.addEventListener('click',()=>{if(!(state.media&&state.media.hasAccess))openMediaAccess();});
  const bindMediaBtn=(id,cmd)=>{const el=$(id);if(el)el.addEventListener('click',e=>{e.stopPropagation();const m=state.media||{};if(cmd==='toggle'&&!m.playing&&!m.preferredPkg&&!m.title){openMusicAppPicker(true);return;}if(nativeMode){if(cmd==='toggle'&&!m.playing)toast('正在唤醒音乐播放…');nativeAction('media_control',{cmd});}else{state.media=state.media||{playing:false,title:'演示曲目',artist:'BMS 随行'};if(cmd==='toggle')state.media.playing=!state.media.playing;toast(cmd==='prev'?'上一首':cmd==='next'?'下一首':(state.media.playing?'已播放':'已暂停'));}});};
  bindMediaBtn('land-m-prev','prev');bindMediaBtn('land-m-toggle','toggle');bindMediaBtn('land-m-next','next');
- // ===== 胎压监测（TPMS）前端状态、长按绑定、设置与告警弹窗 =====
- const tpmsDefault=()=>({
-  unit:'bar',lowBar:1.6,highBar:4.0,highTempC:70,bindingPos:-1,scanning:false,updatedAt:0,nearby:[],
-  front:nativeMode?{bound:false,hasData:false,alarms:[]}:{bound:true,hasData:true,sensorId:'000000000B80',sn:'0B:80',kpa:230,bar:2.3,psi:33.4,tempC:21,voltage:3.0,lowBattery:false,leak:false,pressureState:'ok',tempHigh:false,updatedAt:Date.now(),alarms:[]},
-  rear:nativeMode?{bound:false,hasData:false,alarms:[]}:{bound:true,hasData:true,sensorId:'000000006F23',sn:'6F:23',kpa:250,bar:2.5,psi:36.3,tempC:22,voltage:3.0,lowBattery:false,leak:false,pressureState:'ok',tempHigh:false,updatedAt:Date.now(),alarms:[]}
- });
- let tpmsState=tpmsDefault();
- let tpmsAckAlarmSig='';
- const tpmsBatSvg=(low)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><line x1="22" y1="10" x2="22" y2="14"/>${low?'<line x1="6" y1="10" x2="6" y2="14"/>':'<rect x="5" y="10" width="9" height="4" rx="0.8" fill="currentColor" stroke="none"/>'}</svg>`;
- function tpmsFormatPressure(w,unit){
-  if(!w||!w.hasData||!Number.isFinite(+w.bar))return '--';
-  const v=unit==='psi'?(Number.isFinite(+w.psi)?+w.psi:+w.bar*14.5):+w.bar;
-  return v.toFixed(1);
- }
- function tpmsFormatTime(ts){
-  if(!ts||!Number.isFinite(+ts)||ts<=0)return '';
-  const dt=new Date(+ts);
-  const pad=n=>String(n).padStart(2,'0');
-  return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
- }
- function renderTpmsWheel(prefix,w,unit){
-  const front=prefix==='f',label=front?'前轮':'后轮';
-  const box=$(front?'tpms-front':'tpms-rear');
-  const part=name=>$(`tpms-${prefix}-${name}`);
-  if(!box)return;
-  const bound=!!(w&&w.bound);
-  const hasData=bound&&!!w.hasData;
-  const alarms=hasData&&Array.isArray(w.alarms)?w.alarms:[];
-  const pressure=hasData?tpmsFormatPressure(w,unit):'--';
-  const degrees=hasData&&Number.isFinite(+w.tempC)?`${Math.round(+w.tempC)}°C`:'--°C';
-  box.classList.toggle('unbound',!bound);
-  box.classList.toggle('reading',hasData);
-  box.classList.toggle('alarm',alarms.length>0);
-  box.classList.toggle('pressure-alert',hasData&&(w.pressureState==='high'||w.pressureState==='low'||!!w.leak));
-  part('sn').textContent=!bound?'未绑定':w.sn?`SN ${w.sn}`:'已绑定';
-  part('val').textContent=pressure;
-  part('val').classList.toggle('wide',pressure.length>=5);
-  part('unit').textContent=unit;
-  part('degrees').textContent=degrees;
-  part('temp').classList.toggle('hot',hasData&&!!w.tempHigh);
-  // 电量低已在电池图标旁标出，原告警弹窗仍显示全部原因。
-  part('alert').textContent=alarms.filter(reason=>!w.lowBattery||reason!=='传感器电量低').join('、');
-  const bat=part('bat');
-  if(!hasData){
-   bat.className='tpms-bat idle';
-   bat.textContent=bound?'等待广播':'长按绑定';
-  }else{
-   bat.className=w.lowBattery?'tpms-bat low':'tpms-bat';
-   bat.innerHTML=tpmsBatSvg(w.lowBattery)+(w.lowBattery?'电量低':'电量正常');
-   // 两轮共用 210° 表盘，高压阈值位于量程的 80%，切换单位不改变指示位置。
-   const ratio=Math.min(1,Math.max(0,+w.bar/(tpmsState.highBar*1.25)))||0;
-   part('fill').setAttribute('stroke-dasharray',`${ratio*100} 100`);
-   part('tip').setAttribute('transform',`rotate(${ratio*210} 66 66)`);
-  }
-  const summary=hasData?`${pressure} ${unit}，${degrees}，${alarms.join('、')||(w.lowBattery?'电量低':'电量正常')}`:bound?'等待广播':'未绑定';
-  box.setAttribute('aria-label',`${label}胎压，${summary}，长按${bound?'管理传感器':'自动绑定'}`);
- }
- function renderTpmsBindModal(){
-  const mask=$('tpms-bind-modal');
-  if(!mask)return;
-  const pos=tpmsState.bindingPos;
-  if(pos!==0&&pos!==1){mask.classList.remove('show');return;}
-  mask.classList.add('show');
-  const titleEl=$('tpms-bind-title'),listEl=$('tpms-nearby-list');
-  if(titleEl)titleEl.textContent=`正在连接${pos===0?'前轮':'后轮'}传感器`;
-  if(!listEl)return;
-  const near=Array.isArray(tpmsState.nearby)?tpmsState.nearby:[];
-  if(!near.length){listEl.innerHTML='';return;}
-  listEl.innerHTML=near.map(item=>{
-   const pTxt=tpmsState.unit==='psi'?(+item.bar*14.5).toFixed(1)+' psi':(+item.bar).toFixed(1)+' bar';
-   const tag=item.boundPos===0?'(前轮)':item.boundPos===1?'(后轮)':'';
-   return `<button type="button" class="tpms-nearby-item" data-sensor="${item.sensorId}"><span>SN:${item.sn} ${tag}</span><small>${pTxt} · ${item.tempC}°C · 点击绑定</small></button>`;
-  }).join('');
-  listEl.querySelectorAll('.tpms-nearby-item').forEach(btn=>{
-   btn.addEventListener('click',()=>{
-    const sid=btn.getAttribute('data-sensor');
-    if(!sid)return;
-    if(nativeMode)nativeAction('tpms_bind_pick',{pos,sensorId:sid});
-   });
-  });
- }
- function checkTpmsAlarms(){
-  const items=[];
-  const unit=tpmsState.unit==='psi'?'psi':'bar';
-  [['前轮',tpmsState.front],['后轮',tpmsState.rear]].forEach(([label,w])=>{
-   if(!w||!w.bound||!w.hasData||!Array.isArray(w.alarms)||!w.alarms.length)return;
-   items.push({label,reasons:w.alarms.join('、'),val:`${tpmsFormatPressure(w,unit)} ${unit} · ${w.tempC}°C`});
-  });
-  const mask=$('tpms-alarm-modal'),listEl=$('tpms-alarm-list');
-  if(!items.length){
-   tpmsAckAlarmSig='';
-   if(mask)mask.classList.remove('show');
-   return;
-  }
-  const sig=items.map(i=>i.label+':'+i.reasons).join('|');
-  if(sig===tpmsAckAlarmSig)return;
-  if(listEl){
-   listEl.innerHTML=items.map(i=>`<div class="tpms-alarm-item"><div><b>${i.label} · ${i.reasons}</b></div><span>${i.val}</span></div>`).join('');
-  }
-  if(mask)mask.classList.add('show');
- }
- function renderTpms(){
-  const unit=tpmsState.unit==='psi'?'psi':'bar';
-  renderTpmsWheel('f',tpmsState.front,unit);
-  renderTpmsWheel('r',tpmsState.rear,unit);
-  const updated=$('tpms-updated');
-  if(updated){
-   const t=tpmsFormatTime(tpmsState.updatedAt);
-   updated.textContent=t?`更新于 ${t}`:'';
-  }
-  renderTpmsBindModal();
-  checkTpmsAlarms();
- }
- function applyTpmsState(next){
-  if(!next||typeof next!=='object')return;
-  tpmsState=Object.assign(tpmsDefault(),next);
-  renderTpms();
- }
- function triggerTpmsBind(pos){
-  const w=pos===0?tpmsState.front:tpmsState.rear;
-  const name=pos===0?'前轮':'后轮';
-  if(w&&w.bound){
-   openSheet(`${name}传感器`,'',`
-    <div style="display:flex;flex-direction:column;gap:10px;padding-top:4px">
-     <button type="button" class="btn primary full" id="tpms-rebind-btn">重新绑定${name}传感器</button>
-     <button type="button" class="btn danger full" id="tpms-unbind-one-btn">解绑${name}（SN:${w.sn||'--'}）</button>
-    </div>
-   `);
-   const rb=$('tpms-rebind-btn'),ub=$('tpms-unbind-one-btn');
-   if(rb)rb.addEventListener('click',()=>{
-    closeSheet();
-    if(nativeMode)nativeAction('tpms_bind_start',{pos});
-    else toast(`演示模式：正在绑定${name}传感器`);
-   });
-   if(ub)ub.addEventListener('click',()=>{
-    closeSheet();
-    if(nativeMode)nativeAction('tpms_unbind',{pos});
-    else{if(pos===0)tpmsState.front={bound:false,hasData:false,alarms:[]};else tpmsState.rear={bound:false,hasData:false,alarms:[]};renderTpms();}
-   });
-   return;
-  }
-  if(nativeMode)nativeAction('tpms_bind_start',{pos});
-  else toast(`演示模式：正在绑定${name}传感器`);
- }
- function attachTpmsLongPress(el,pos){
-  if(!el)return;
-  let timerId=null,startX=0,startY=0,fired=false;
-  const clear=()=>{if(timerId){clearTimeout(timerId);timerId=null;}el.classList.remove('pressing');};
-  el.addEventListener('pointerdown',e=>{
-   if(e.button!==undefined&&e.button!==0)return;
-   fired=false;startX=e.clientX;startY=e.clientY;
-   el.classList.add('pressing');
-   timerId=setTimeout(()=>{
-    timerId=null;fired=true;el.classList.remove('pressing');
-    try{if(navigator.vibrate)navigator.vibrate(25);}catch(_){}
-    triggerTpmsBind(pos);
-   },550);
-  });
-  el.addEventListener('pointermove',e=>{
-   if(!timerId)return;
-   if(Math.hypot(e.clientX-startX,e.clientY-startY)>12)clear();
-  });
-  el.addEventListener('pointerup',()=>{
-   const wasPending=!!timerId;
-   clear();
-   if(wasPending&&!fired){
-    const w=pos===0?tpmsState.front:tpmsState.rear;
-    if(!w||!w.bound)toast(`长按${pos===0?'前轮':'后轮'}区域自动绑定传感器`);
-   }
-  });
-  el.addEventListener('pointercancel',clear);
-  el.addEventListener('contextmenu',e=>e.preventDefault());
- }
- function openTpmsSettings(){
-  let curUnit=tpmsState.unit==='psi'?'psi':'bar';
-  openSheet('胎压设置','',`
-   <div style="display:flex;flex-direction:column;gap:12px">
-    <div>
-     <div style="font-size:12px;font-weight:700;color:var(--tpms-sub);margin-bottom:6px">气压单位</div>
-     <div class="tpms-seg" id="tpms-unit-seg">
-      <button type="button" data-u="bar" class="${curUnit==='bar'?'active':''}">bar</button>
-      <button type="button" data-u="psi" class="${curUnit==='psi'?'active':''}">psi</button>
-     </div>
-    </div>
-    <div class="tpms-sheet-grid">
-     <div class="tpms-field"><label for="tpms-low-in">低压告警 (bar)</label><input id="tpms-low-in" type="number" step="0.1" min="0.5" max="5.0" value="${Number(tpmsState.lowBar||1.6).toFixed(1)}"></div>
-     <div class="tpms-field"><label for="tpms-high-in">高压告警 (bar)</label><input id="tpms-high-in" type="number" step="0.1" min="1.5" max="10.0" value="${Number(tpmsState.highBar||4.0).toFixed(1)}"></div>
-    </div>
-    <div class="tpms-field"><label for="tpms-temp-in">高温告警 (°C)</label><input id="tpms-temp-in" type="number" step="1" min="40" max="100" value="${Math.round(tpmsState.highTempC||70)}"></div>
-    <div class="two-action">
-     <button type="button" class="btn secondary" id="tpms-swap-btn">前后轮对调</button>
-     <button type="button" class="btn primary" id="tpms-save-cfg">保存设置</button>
-    </div>
-   </div>
-  `);
-  const seg=$('tpms-unit-seg');
-  if(seg)seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
-   curUnit=b.getAttribute('data-u')||'bar';
-   seg.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));
-  }));
-  const swapBtn=$('tpms-swap-btn');
-  if(swapBtn)swapBtn.addEventListener('click',()=>{
-   closeSheet();
-   if(nativeMode)nativeAction('tpms_swap');
-   else{const t=tpmsState.front;tpmsState.front=tpmsState.rear;tpmsState.rear=t;renderTpms();toast('前后轮位置已对调');}
-  });
-  const saveBtn=$('tpms-save-cfg');
-  if(saveBtn)saveBtn.addEventListener('click',()=>{
-   const lowBar=parseFloat(($('tpms-low-in')||{}).value);
-   const highBar=parseFloat(($('tpms-high-in')||{}).value);
-   const highTempC=parseInt(($('tpms-temp-in')||{}).value,10);
-   closeSheet();
-   if(nativeMode)nativeAction('tpms_config',{unit:curUnit,lowBar:Number.isFinite(lowBar)?lowBar:1.6,highBar:Number.isFinite(highBar)?highBar:4.0,highTempC:Number.isFinite(highTempC)?highTempC:70});
-   else{tpmsState.unit=curUnit;if(Number.isFinite(lowBar))tpmsState.lowBar=lowBar;if(Number.isFinite(highBar))tpmsState.highBar=highBar;if(Number.isFinite(highTempC))tpmsState.highTempC=highTempC;renderTpms();toast('胎压设置已保存');}
-  });
- }
- attachTpmsLongPress($('tpms-front'),0);
- attachTpmsLongPress($('tpms-rear'),1);
- if($('tpms-settings-btn'))$('tpms-settings-btn').addEventListener('click',openTpmsSettings);
- if($('tpms-bind-cancel'))$('tpms-bind-cancel').addEventListener('click',()=>{
-  if(nativeMode)nativeAction('tpms_bind_cancel');
-  else{tpmsState.bindingPos=-1;renderTpmsBindModal();}
- });
- if($('tpms-alarm-ok'))$('tpms-alarm-ok').addEventListener('click',()=>{
-  const parts=[];
-  [['前轮',tpmsState.front],['后轮',tpmsState.rear]].forEach(([label,w])=>{
-   if(w&&w.bound&&w.hasData&&Array.isArray(w.alarms)&&w.alarms.length)parts.push(label+':'+w.alarms.join('、'));
-  });
-  tpmsAckAlarmSig=parts.join('|');
-  const m=$('tpms-alarm-modal');if(m)m.classList.remove('show');
- });
- renderTpms();
  syncLandSheetUi();
- applyMetricOrder();try{applyWallpaper(localStorage.getItem('bmsWallpaperImage')||'',false);}catch(e){};applyTheme(state.themeMode,{persist:false,notify:false});applyKeepScreenOn(state.keepScreenOn,{persist:false,notify:false});applyPerformanceMode(state.performanceMode,{persist:false,notify:false}); if(!nativeMode){log('system','已加载手机端 0.5.0 离线演示');log('wear','手环 MessageApi 模拟已连接');log('ble','JK BMS 模拟已连接');sendSample();render();timer=setInterval(tick,1000);}else{const chip=$('mode-chip');if(chip)chip.textContent='● 原生桥接模式';$('service-text').textContent='正在读取原生服务状态';render();nativeAction('ui_ready',{bridgeVersion:1});nativeAction('request_snapshot');}
+ applyMetricOrder();try{applyWallpaper(localStorage.getItem('bmsWallpaperImage')||'',false);}catch(e){};applyTheme(state.themeMode,{persist:false,notify:false});applyKeepScreenOn(state.keepScreenOn,{persist:false,notify:false});applyPerformanceMode(state.performanceMode,{persist:false,notify:false}); if(!nativeMode){log('system','已加载手机端 0.5.0 离线演示');log('ble','JK BMS 模拟已连接');sendSample();render();timer=setInterval(tick,1000);}else{const chip=$('mode-chip');if(chip)chip.textContent='● 原生桥接模式';$('service-text').textContent='正在读取原生服务状态';render();nativeAction('ui_ready',{bridgeVersion:1});nativeAction('request_snapshot');}
  document.addEventListener('visibilitychange',()=>{
   lastTick=Date.now();
   if(landActive){
